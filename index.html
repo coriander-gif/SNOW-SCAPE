@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SNOWSCAPE v0.5.0 Alpha</title>
+<title>SNOWSCAPE v0.5.1 Alpha</title>
 <style>
 html,body{touch-action:manipulation}
 :root{--bg:#F3F7FA;--card:#FFFFFF;--main:#287CA8;--acc:#79C8E8;--tx:#183247;--sub:#718494;--bd:#DCE6ED;--on:#FFFFFF;--r:14px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -146,7 +146,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0 0}dt{co
   <polygon points="0,300 0,270 200,230 420,265 620,235 800,270 800,300" fill="#fff"/>
  </svg>
  <div class="tc">
-  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.5.0 Alpha</p>
+  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.5.1 Alpha</p>
   <div class="tm">
    <button class="btn p" data-a="new">NEW GAME</button>
    <button class="btn" id="bc" data-a="cont">CONTINUE</button>
@@ -493,6 +493,22 @@ function getTerrain(g){if(!validMap(g.map))g.map=initMap(g);const gen=g.map.gen=
 /* 描画 */
 const YS=.15,MV={ok:null,q:0,tx:0,tz:0,d:900,yaw:.6,pitch:.9,key:'',box:null};
 const yOf=(t,e)=>(e-t.base)*YS,h01=k=>(Math.imul(k+1,2654435761)>>>0)/4294967296;
+/* オブジェクト縮尺(種類別)。倍率は調整可能な初期値で、確定値ではありません。1ユニット=10m(地形側の換算)。
+   model=ジオメトリ実寸(ユニット)。個体スケールs(配置時の乱数で決定・保存対象外)は変更せず、描画時に s×倍率 を掛けます。
+   kw=幅(水平)倍率 / kh=高さ倍率。新しい種類(施設など)は model と kw/kh を1行足して管理します。
+   縮尺はカメラ距離に依存しません(遠景でも物理寸法は一定)。 */
+const OBJ_UNIT_M=10;
+const OBJ_SCALE={
+ tree:{model:{h:4.2,r:1.3},kw:.25,kh:.40},
+ rock:{model:{r:1},kw:.35,kh:.35,sq:.7,sink:.3}
+};
+/* 現行(v0.5.0)と現在設定の寸法比較。コンソールから objScaleReport() で確認できます(UI変更なし) */
+function objScaleReport(){const T=OBJ_SCALE.tree,R=OBJ_SCALE.rock,u=OBJ_UNIT_M,rg=(a,b,f)=>[a,b].map(s=>f(s)),o=[];
+ const row=(n,a,b)=>o.push({対象:n,'現行 ユニット':a[0].toFixed(1)+'〜'+a[1].toFixed(1),'現行 m':(a[0]*u).toFixed(0)+'〜'+(a[1]*u).toFixed(0),'現在 ユニット':b[0].toFixed(1)+'〜'+b[1].toFixed(1),'現在 m':(b[0]*u).toFixed(0)+'〜'+(b[1]*u).toFixed(0)});
+ const ts=[1.5,2.7],rs=[2.4,5.0];
+ row('木の高さ',rg(0,1,i=>T.model.h*ts[i]),rg(0,1,i=>T.model.h*ts[i]*T.kh));row('木の直径',rg(0,1,i=>2*T.model.r*ts[i]),rg(0,1,i=>2*T.model.r*ts[i]*T.kw));
+ row('岩の幅',rg(0,1,i=>2*R.model.r*rs[i]),rg(0,1,i=>2*R.model.r*rs[i]*R.kw));row('岩の高さ',rg(0,1,i=>2*R.model.r*R.sq*rs[i]),rg(0,1,i=>2*R.model.r*R.sq*rs[i]*R.kh));
+ console.table(o);return o}
 function mvInit(){
  if(MV.ok!==null)return MV.ok;
  try{
@@ -513,8 +529,8 @@ function mvBuild(t){
  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(K*K*3),3));geo.computeVertexNormals();
  grp.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1,metalness:0})));
  const d=new THREE.Object3D();
- if(t.trees.length){const g=new THREE.ConeGeometry(1.3,4.2,6);g.translate(0,2.1,0);const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x2f6b3f,flatShading:true,roughness:1}),t.trees.length);im.frustumCulled=false;MV.imT=im;grp.add(im)}
- if(t.rocks.length){const im=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x6c7078,flatShading:true,roughness:1}),t.rocks.length);im.frustumCulled=false;MV.imR=im;grp.add(im)}
+ if(t.trees.length){const g=new THREE.ConeGeometry(OBJ_SCALE.tree.model.r,OBJ_SCALE.tree.model.h,6);g.translate(0,OBJ_SCALE.tree.model.h/2,0);const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x2f6b3f,flatShading:true,roughness:1}),t.trees.length);im.frustumCulled=false;MV.imT=im;grp.add(im)}
+ if(t.rocks.length){const im=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(OBJ_SCALE.rock.model.r,0),new THREE.MeshStandardMaterial({color:0x6c7078,flatShading:true,roughness:1}),t.rocks.length);im.frustumCulled=false;MV.imR=im;grp.add(im)}
  MV.sc.add(grp);MV.grp=grp;MV.geo=geo;MV.t=t;MV.key=t.key;if(t.dl)mvInstances(t,null);mvCourseRefresh()}
 function mvColor(depth,rb){
  if(!MV.geo)return;const t=MV.t,col=MV.geo.attributes.color,K=t.k,N=t.n,s=Math.min(1,depth/150),hs=.92-.82*s-Math.max(0,Math.min(1,(depth-150)/850))*.3,c=new THREE.Color(),w=new THREE.Color(0xffffff);
@@ -931,7 +947,7 @@ function mvInstances(t,b){const d=new THREE.Object3D(),S=t.size,cs=t.cs,K=t.k,bb
    updColor = true;
   }
   for(let n=0;n<arr.length;n++){const q=arr[n];if(bb&&(q.x<bb[0]||q.x>bb[2]||q.z<bb[1]||q.z>bb[3]))continue;
-   d.position.set(q.x,yOf(t,tSample(t,q.x,q.z))+(rk?q.s*.3:0),q.z);const s=df(q)?0:q.s;d.scale.set(s,s*(rk?.7:1),s);d.updateMatrix();im.setMatrixAt(n,d.matrix);
+   const sc=rk?OBJ_SCALE.rock:OBJ_SCALE.tree,dead=df(q)?0:1,sw=dead*q.s*sc.kw,sh=dead*q.s*sc.kh*(rk?sc.sq:1);d.position.set(q.x,yOf(t,tSample(t,q.x,q.z))+(rk?q.s*sc.sink*sc.kh:0),q.z);d.scale.set(sw,sh,sw);d.updateMatrix();im.setMatrixAt(n,d.matrix);
    const i=Math.min(K-1,Math.max(0,Math.round((q.x+S/2)/cs))),j=Math.min(K-1,Math.max(0,Math.round((q.z+S/2)/cs))),k=j*K+i;
    const p=(rd_td&&rd_td[k]);
    im.setColorAt(n,p?cPrev:cNorm);
@@ -1341,7 +1357,7 @@ document.addEventListener("click",ev=>{
    saveGame(true);enterGame();toast("開発を開始しました");break}
   case"cont":{const r=loadGame();if(r.err){$("#tn").textContent=r.err;toast(r.err);break}G=r.data;enterGame();toast(r.note||"ロードしました");break}
   case"set":rSet();break;
-  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.5.0 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
+  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.5.1 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
   case"close":$("#modal").hidden=true;break;
   case"th":ST.theme=v;applyTheme();saveST();rSet();break;
   case"sfx":ST.sfx=v==="1";saveST();rSet();break;
