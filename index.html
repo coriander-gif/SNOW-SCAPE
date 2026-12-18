@@ -491,7 +491,14 @@ let TC=null;
 function getTerrain(g){if(!validMap(g.map))g.map=initMap(g);const gen=g.map.gen===4?4:3,tv=gen===4?TV4:TV3,k=g.map.seed+'/'+g.map.style+'/'+tv,ed=(g.map.tv===tv&&g.map.ed)?g.map.ed:'';if(g.map.ed&&g.map.tv!==tv)toast('地形データのバージョンが異なるため、編集内容を適用できませんでした');if(!TC||TC.key!==k||TC.ed!==ed){TC=gen===4?genTerrainV4(g.map.seed,g.map.style):genTerrainV3(g.map.seed,g.map.style);TC.gen=gen;TC.tv=tv;tInitEdit(TC,ed,g.map.edv);emReset()}return TC}
 
 /* 描画 */
-const YS=.15,MV={ok:null,q:0,tx:0,tz:0,d:900,yaw:.6,pitch:.9,key:'',box:null};
+/* v0.5.2 視覚表現(段階別フラグ)。?vis=off で v0.5.1 と同じ。?vis=L,S,C,A,V1|V2 を複数指定可(未知の指定は無視)。既定はOFF */
+const VIS=(()=>{let q='';try{q=String(location.search||'')+'&'+String(location.hash||'')}catch(e){}
+ const m=/vis=([^&#]*)/i.exec(q),tk=m?m[1].toLowerCase().split(/[,+]/).map(x=>x.trim()).filter(Boolean):[],off=tk.indexOf('off')>=0,on=x=>!off&&tk.indexOf(x)>=0;
+ const i1=tk.lastIndexOf('v1'),i2=tk.lastIndexOf('v2'),L=on('l');
+ return{L,S:on('s'),C:on('c'),A:on('a'),pitch:off?.9:(i2>i1&&i2>=0?.55:(i1>=0?.70:.9)),
+  hemi:L?.45:.6,dir:L?.65:.8,sun:L?[-120,110,80]:[-120,160,80],fogN:L?2000:2500,fogF:L?10000:13000}})();
+const visSm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const YS=.15,MV={ok:null,q:0,tx:0,tz:0,d:900,yaw:.6,pitch:VIS.pitch,key:'',box:null};
 const yOf=(t,e)=>(e-t.base)*YS,h01=k=>(Math.imul(k+1,2654435761)>>>0)/4294967296;
 /* オブジェクト縮尺(種類別)。倍率は調整可能な初期値で、確定値ではありません。1ユニット=10m(地形側の換算)。
    model=ジオメトリ実寸(ユニット)。個体スケールs(配置時の乱数で決定・保存対象外)は変更せず、描画時に s×倍率 を掛けます。
@@ -514,10 +521,10 @@ function mvInit(){
  try{
   if(!window.THREE)throw new Error('Three.jsを読み込めませんでした(ネットワークを確認してください)');
   const cv=document.createElement('canvas'),r=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-  r.setClearColor(0xd6e9f4);MV.cv=cv;MV.r=r;MV.sc=new THREE.Scene();MV.sc.fog=new THREE.Fog(0xd6e9f4,2500,13000);
+  r.setClearColor(0xd6e9f4);MV.cv=cv;MV.r=r;MV.sc=new THREE.Scene();MV.sc.fog=new THREE.Fog(0xd6e9f4,VIS.fogN,VIS.fogF);
   MV.cam=new THREE.PerspectiveCamera(40,1,3,18000);
-  MV.sc.add(new THREE.HemisphereLight(0xffffff,0x6d7f8f,.6));
-  const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(-120,160,80);MV.sc.add(dl);
+  MV.sc.add(new THREE.HemisphereLight(0xffffff,0x6d7f8f,VIS.hemi));
+  const dl=new THREE.DirectionalLight(0xffffff,VIS.dir);dl.position.set(VIS.sun[0],VIS.sun[1],VIS.sun[2]);MV.sc.add(dl);
   mvBind(cv);MV.ok=true;
  }catch(e){MV.ok=false;MV.err=String(e&&e.message||e)}
  return MV.ok}
@@ -531,18 +538,35 @@ function mvBuild(t){
  const d=new THREE.Object3D();
  if(t.trees.length){const g=new THREE.ConeGeometry(OBJ_SCALE.tree.model.r,OBJ_SCALE.tree.model.h,6);g.translate(0,OBJ_SCALE.tree.model.h/2,0);const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x2f6b3f,flatShading:true,roughness:1}),t.trees.length);im.frustumCulled=false;MV.imT=im;grp.add(im)}
  if(t.rocks.length){const im=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(OBJ_SCALE.rock.model.r,0),new THREE.MeshStandardMaterial({color:0x6c7078,flatShading:true,roughness:1}),t.rocks.length);im.frustumCulled=false;MV.imR=im;grp.add(im)}
- MV.sc.add(grp);MV.grp=grp;MV.geo=geo;MV.t=t;MV.key=t.key;if(t.dl)mvInstances(t,null);mvCourseRefresh()}
+ MV.sc.add(grp);MV.grp=grp;MV.geo=geo;MV.t=t;MV.key=t.key;MV.cwT=null;if(VIS.C)canopyInit(t);if(t.dl)mvInstances(t,null);mvCourseRefresh()}
+/* 林冠表現(C): 地形・撤去状況から描画専用キャッシュ MV.cw(林冠の重み)/cq(開地の重み)/cn(斑)を作る。乱数列・保存データには触れない */
+const CIND=[.1,1,0,0,0,0,0,.3],CTW=[1,2/3,1/3],CKA=[];for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const d=Math.hypot(di,dj);if(d<3)CKA.push([di,dj,(1-d/3)*(1-d/3)])}
+function visH(a,b,s){let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(s|0,2246822519);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function visVN(x,z,L,s){const fx=x/L,fz=z/L,ix=Math.floor(fx),iz=Math.floor(fz),u=visSm(0,1,fx-ix),v=visSm(0,1,fz-iz);return(visH(ix,iz,s)*(1-u)+visH(ix+1,iz,s)*u)*(1-v)+(visH(ix,iz+1,s)*(1-u)+visH(ix+1,iz+1,s)*u)*v}
+function canopyInit(t){const K=t.k,N=t.n;MV.cw=new Float32Array(K*K);MV.cq=new Float32Array(K*K);MV.cn=new Float32Array(K*K);MV.cf=new Float32Array(N*N);MV.cwT=t;canopyRefresh(t,0,0,K-1,K-1)}
+function canopyRefresh(t,i0,j0,i1,j1){if(!VIS.C||MV.cwT!==t)return;const K=t.k,N=t.n,cs=t.cs,S=t.size,ty=t.cellType,FC=MV.cf,cw=MV.cw,cq=MV.cq,cn=MV.cn,seed=parseInt(t.key,10)|0,hh=t.h,h0=t.h0,dt=t.deadTrees;
+ i0=Math.max(0,i0);j0=Math.max(0,j0);i1=Math.min(K-1,i1);j1=Math.min(K-1,j1);
+ const a0=Math.max(0,i0-1),b0=Math.max(0,j0-1),a1=Math.min(N-1,i1),b1=Math.min(N-1,j1);
+ for(let b=b0;b<=b1;b++)for(let a=a0;a<=a1;a++){let sm=0,w=0;for(let dj=-2;dj<=2;dj++){const y=b+dj;if(y<0||y>=N)continue;const wy=CTW[dj<0?-dj:dj];for(let di=-2;di<=2;di++){const x=a+di;if(x<0||x>=N)continue;const kk=wy*CTW[di<0?-di:di];sm+=kk*CIND[ty[y*N+x]];w+=kk}}FC[b*N+a]=sm/w}
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*K+i;let fs=0,fc=0;
+  for(let q=0;q<4;q++){const a=i-1+(q&1),b=j-1+(q>>1);if(a>=0&&b>=0&&a<N&&b<N){fs+=FC[b*N+a];fc++}}
+  const F=fs/fc,x=-S/2+i*cs,z=-S/2+j*cs,v1=visVN(x,z,14*cs,seed),v2=visVN(x+977,z+313,5*cs,seed+1),ng=visVN(x+5001,z-3001,7*cs,seed+2),hn=(hh[k]-t.base)/t.rel;
+  let ds=0,dw=0;for(let n=0;n<CKA.length;n++){const e=CKA[n],xx=i+e[0],yy=j+e[1];if(xx<0||yy<0||xx>=K||yy>=K)continue;const kk=yy*K+xx;dw+=e[2];if((h0&&Math.abs(hh[kk]-h0[kk])>=3)||(dt&&dt[kk]))ds+=e[2]}
+  const we=visSm(.25,.75,F+.25*(v1-.5)),T=1-visSm(.30,.50,hn),G=.35+.65*visSm(.11,.35,ng),Ap=visSm(.2,.8,1-ds/dw);
+  cw[k]=we*T*G*Ap;cq[k]=we*T*(1-G*Ap);cn[k]=.6*v1+.4*v2}}
 function mvColor(depth,rb){
- if(!MV.geo)return;const t=MV.t,col=MV.geo.attributes.color,K=t.k,N=t.n,s=Math.min(1,depth/150),hs=.92-.82*s-Math.max(0,Math.min(1,(depth-150)/850))*.3,c=new THREE.Color(),w=new THREE.Color(0xffffff);
- for(let j=rb?rb[1]:0;j<=(rb?rb[3]:K-1);j++)for(let i=rb?rb[0]:0;i<=(rb?rb[2]:K-1);i++){const k=j*K+i,ty=t.cellType[Math.min(j,N-1)*N+Math.min(i,N-1)],hn=(t.h[k]-t.base)/t.rel;c.setHex(TCOL[ty]);
-  let f=Math.max(0,Math.min(1,(hn-hs)/.18));if(ty===3)f*=.5;if(depth<10)f=0;c.lerp(w,f);if(t.pd&&EM.cols){const pv=t.pd[k];if(pv>.5||pv<-.5)c.lerp(EM.cols[pv>0?1:0],Math.min(.65,Math.abs(pv)/25))}if(EM.sc&&EM.on&&EM.mode==='region'){const dg=EM.drag;if(dg&&dg.k==='rect'&&i>=dg.i0&&i<=dg.i1&&j>=dg.j0&&j<=dg.j1)c.lerp(dg.add?EM.sc.add:EM.sc.sub,.45);else if(EM.sel&&EM.sel[k]){const bd=EM.bd&&EM.bd[k];c.lerp(bd?EM.sc.bd:EM.sc.sel,bd?.8:.38)}}const v=.93+.14*h01(k);col.setXYZ(k,c.r*v,c.g*v,c.b*v)}
+ if(!MV.geo)return;const t=MV.t,col=MV.geo.attributes.color,K=t.k,N=t.n,s=Math.min(1,depth/150),hs=.92-.82*s-Math.max(0,Math.min(1,(depth-150)/850))*.3,c=new THREE.Color(),w=new THREE.Color(VIS.S?0xeef4fa:0xffffff),cw=(VIS.C&&MV.cwT===t)?MV.cw:null,cq=MV.cq,cn=MV.cn,cc=cw?new THREE.Color():null,cF=cw?new THREE.Color(0x3f7a4a):null,cG=cw?new THREE.Color(0xb7c98b):null,aL=VIS.A?new THREE.Color(0xb8a878):null,aH=VIS.A?new THREE.Color(0x8d96a3):null;
+ for(let j=rb?rb[1]:0;j<=(rb?rb[3]:K-1);j++)for(let i=rb?rb[0]:0;i<=(rb?rb[2]:K-1);i++){const k=j*K+i,ty=t.cellType[Math.min(j,N-1)*N+Math.min(i,N-1)],hn=(t.h[k]-t.base)/t.rel;c.setHex(TCOL[ty]);let wv=0;
+  if(cw){wv=cw[k];if(wv>0){cc.setHex(0x2c5f38).lerp(cF,cn[k]);c.lerp(cc,.85*wv)}if(cq[k]>0)c.lerp(cG,.5*cq[k])}
+  if(VIS.A){const dm=1-.5*wv,wl=1-visSm(.08,.22,hn),wa=visSm(.55,.85,hn);if(wl>0)c.lerp(aL,.2*wl*dm);if(wa>0)c.lerp(aH,.2*wa*dm)}
+  let f=Math.max(0,Math.min(1,(hn-hs)/.18));if(ty===3)f*=.5;if(VIS.S)f*=1-.5*visSm(.35,.8,t.cellSlope[Math.min(j,N-1)*N+Math.min(i,N-1)]);if(cw)f*=1-.5*wv;if(depth<10)f=0;c.lerp(w,f);if(t.pd&&EM.cols){const pv=t.pd[k];if(pv>.5||pv<-.5)c.lerp(EM.cols[pv>0?1:0],Math.min(.65,Math.abs(pv)/25))}if(EM.sc&&EM.on&&EM.mode==='region'){const dg=EM.drag;if(dg&&dg.k==='rect'&&i>=dg.i0&&i<=dg.i1&&j>=dg.j0&&j<=dg.j1)c.lerp(dg.add?EM.sc.add:EM.sc.sub,.45);else if(EM.sel&&EM.sel[k]){const bd=EM.bd&&EM.bd[k];c.lerp(bd?EM.sc.bd:EM.sc.sel,bd?.8:.38)}}const v=.93+.14*h01(k);col.setXYZ(k,c.r*v,c.g*v,c.b*v)}
  col.needsUpdate=true}
 function mvCam(){const c=MV.cam,t=MV.t,cp=Math.cos(MV.pitch),gy=t?yOf(t,tSample(t,MV.tx,MV.tz)):30,w=Math.max(0,Math.min(1,(700-MV.d)/600)),ly=(t?(t.emax-t.base)*YS*.22:30)*(1-w)+gy*w,cx=MV.tx+MV.d*cp*Math.sin(MV.yaw),cz=MV.tz+MV.d*cp*Math.cos(MV.yaw);let cy=ly+MV.d*Math.sin(MV.pitch);if(t)cy=Math.max(cy,yOf(t,tSample(t,cx,cz))+6);c.position.set(cx,cy,cz);c.lookAt(MV.tx,ly,MV.tz)}
 function mvDraw(){if(MV.q||!MV.ok||!MV.box||!MV.box.isConnected||MV.box.offsetParent===null)return;MV.q=requestAnimationFrame(()=>{MV.q=0;try{mvCam();MV.r.render(MV.sc,MV.cam)}catch(e){console.error(e)}})}
 function mvZoom(f){MV.d=Math.max(55,Math.min(5600,MV.d*f));mvDraw()}
 function mvPan(dx,dy){const k=MV.d*.73/Math.max(300,MV.cv.clientHeight),s=Math.sin(MV.yaw),c=Math.cos(MV.yaw),lim=(MV.t?MV.t.size:240)*.45;MV.tx=Math.max(-lim,Math.min(lim,MV.tx-c*dx*k-s*dy*k*1.26));MV.tz=Math.max(-lim,Math.min(lim,MV.tz+s*dx*k-c*dy*k*1.26));mvDraw()}
 function mvFit(){const a=MV.cam?MV.cam.aspect:1.5,T=MV.t,hr=T?(T.emax-T.base)*YS/T.size:.19,z=(T?T.size:640)/640*900*(1+1.2*hr)/1.23;MV.d=Math.min(5600,z*Math.max(1,1.3/a))}
-function mvReset(){MV.tx=0;MV.tz=0;MV.yaw=0.6;MV.pitch=0.9;mvFit();mvDraw()}
+function mvReset(){MV.tx=0;MV.tz=0;MV.yaw=0.6;MV.pitch=VIS.pitch;mvFit();mvDraw()}
 function mvResize(){const b=MV.box;if(!b||!MV.r)return;const w=b.clientWidth,h=b.clientHeight;if(!w||!h)return;MV.r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));MV.r.setSize(w,h,false);MV.cam.aspect=w/h;MV.cam.updateProjectionMatrix();mvDraw()}
 function mvTheme(){if(!MV.r)return;const c=document.documentElement.dataset.theme==='dark'?0x14283a:0xd6e9f4;MV.r.setClearColor(c);MV.sc.fog.color.setHex(c);mvDraw()}
 function mvBind(cv){
@@ -958,7 +982,7 @@ function mvInstances(t,b){const d=new THREE.Object3D(),S=t.size,cs=t.cs,K=t.k,bb
  };
  run(MV.imT,t.trees,0,deadT,t.td);run(MV.imR,t.rocks,1,deadR,t.rd);}
 function mvEditRefresh(t,b,commit){if(!MV.geo||MV.t!==t||!b)return;const K=t.k,p=MV.geo.attributes.position;for(let j=b[1];j<=b[3];j++)for(let i=b[0];i<=b[2];i++)p.setY(j*K+i,yOf(t,t.h[j*K+i]));p.needsUpdate=true;
- const m=commit?3:1;mvColor(G&&G.wx?G.wx.depth:0,[Math.max(0,b[0]-m),Math.max(0,b[1]-m),Math.min(K-1,b[2]+m),Math.min(K-1,b[3]+m)]);mvInstances(t,b);if(commit)MV.geo.computeBoundingSphere();mvDraw()}
+ const m=VIS.C?(commit?7:2):(commit?3:1),rg=[Math.max(0,b[0]-m),Math.max(0,b[1]-m),Math.min(K-1,b[2]+m),Math.min(K-1,b[3]+m)];if(VIS.C)canopyRefresh(t,rg[0],rg[1],rg[2],rg[3]);mvColor(G&&G.wx?G.wx.depth:0,rg);mvInstances(t,b);if(commit)MV.geo.computeBoundingSphere();mvDraw()}
 function emRingUpdate(p){const g=EM.ring;if(!g)return;const tl=EM.mode==='region'?(EM.rtool==='paint'?'sel':'view'):EM.tool;if(!p||!EM.on||tl==='view'){g.visible=false;mvDraw();return}const t=MV.t,a=g.geometry.attributes.position;for(let n=0;n<=48;n++){const q=n/48*Math.PI*2,x=p.x+Math.cos(q)*EM.size,z=p.z+Math.sin(q)*EM.size;a.setXYZ(n,x,yOf(t,tSample(t,x,z))+2,z)}a.needsUpdate=true;g.material.color.setHex(EM.rc[tl]||0xffffff);g.visible=true;mvDraw()}
 function emUnion(a,b){return a?(b?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:a):b}
 function emStampAt(p){const t=MV.t,R=EM.size,amt=(EM.tool==='dig'?-1:1)*EM.str*.8,sp=Math.max(t.cs*.8,R*.3);let pts=[];
