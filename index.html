@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SNOWSCAPE v0.5.3 Alpha</title>
+<title>SNOWSCAPE v0.6.0 Alpha</title>
 <style>
 html,body{touch-action:manipulation}
 :root{--bg:#F3F7FA;--card:#FFFFFF;--main:#287CA8;--acc:#79C8E8;--tx:#183247;--sub:#718494;--bd:#DCE6ED;--on:#FFFFFF;--r:14px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -63,6 +63,7 @@ main.wide .map.m3.big{height:max(360px,calc(100vh - var(--hh,64px) - var(--nh,0p
  .cslist{display:flex;flex-direction:column;gap:5px}.csitem{display:flex;align-items:center;gap:6px}.csitem .btn{padding:5px 8px;font-size:12px;min-width:0}.csitem .csname{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .csdot{width:10px;height:10px;border-radius:50%;flex:none}
  .cspanel input[type=range]{width:100%;accent-color:var(--main)}
+ .cshd{display:flex;justify-content:space-between;align-items:center;gap:8px}.cspanel .btn{min-height:38px}.cspanel .btn:disabled{opacity:.4}.csgrp{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--bd);padding-top:6px}
  @media(max-width:600px){.cspanel{top:44px;left:8px;right:8px;width:auto;max-height:42%}}
 .empanel{position:absolute;top:44px;right:10px;width:280px;max-height:calc(100% - 110px);overflow:auto;background:color-mix(in srgb,var(--card) 90%,transparent);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;color:var(--tx);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:8px}
 .emh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -146,7 +147,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0 0}dt{co
   <polygon points="0,300 0,270 200,230 420,265 620,235 800,270 800,300" fill="#fff"/>
  </svg>
  <div class="tc">
-  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.5.3 Alpha</p>
+  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.6.0 Alpha</p>
   <div class="tm">
    <button class="btn p" data-a="new">NEW GAME</button>
    <button class="btn" id="bc" data-a="cont">CONTINUE</button>
@@ -258,7 +259,7 @@ function saveGame(quiet){
  return ok;
 }
 function loadGame(){const raw=lsGet(SK);if(!raw)return{err:"セーブデータがありません"};try{const o=JSON.parse(raw);if(o&&typeof o==="object"){if(o.reputation===undefined)o.reputation=50;if(o.phase===undefined)o.phase="開業準備中"}if(!validSave(o))throw 0;let note="";if(!REG[o.region].includes(o.mountain)){const m=o.mountain,c=MAP_OLD[m]||(m+"周辺");if(REG[o.region].includes(c)){o.mountain=c;note="山岳名を新しい候補名「"+c+"」に更新しました"}else note="「"+m+"」は現在の山岳候補にない旧候補です。そのまま続行できます"}if(o.wx&&typeof o.wx==="object"){if(Number.isFinite(o.wx.depth))o.wx.depth=Math.min(1000,o.wx.depth);if(Number.isFinite(o.wx.dd))o.wx.dd=Math.max(-1000,Math.min(1000,o.wx.dd))}
-if(!validWx(o.wx)){o.wx=initWx(o);note=(note?note+" / ":"")+"山岳コンディションを新たに生成しました"}if(!validMap(o.map))o.map=initMap(o);if(o.map&&Array.isArray(o.map.courses))o.map.courses.forEach(c=>{if(c&&Number.isFinite(c.width))c.width=Math.max(10,Math.min(100,c.width))});if(Array.isArray(o.map.courses)){const beforeCount=o.map.courses.length;o.map.courses=sanitizeCourseList(o.map.courses);if(o.map.courses.length<beforeCount)note=(note?note+' / ':'')+'一部の不正なコースデータを除外し、接続情報を修復しました'}else if(o.map.courses!==undefined)delete o.map.courses;
+if(!validWx(o.wx)){o.wx=initWx(o);note=(note?note+" / ":"")+"山岳コンディションを新たに生成しました"}if(!validMap(o.map))o.map=initMap(o);if(o.map){if(Array.isArray(o.map.courses)&&o.map.courses.length)note=(note?note+' / ':'')+'旧形式のコースは新コースシステムへ移行されません';delete o.map.courses;const before=o.map.ski&&Array.isArray(o.map.ski.courses)?o.map.ski.courses.length:0;o.map.ski=sanitizeSki(o.map.ski);const fx=o.map.ski.fix;delete o.map.ski.fix;if(o.map.ski.courses.length<before)note=(note?note+' / ':'')+'一部の不正なコースデータを除外しました';if(fx>0)note=(note?note+' / ':'')+'コースの接続データの不整合を'+fx+'件修復しました'}
 if(!o.works) o.works = []; if(!o.history) o.history = [];
 return{data:o,note}}catch(_){return{err:"セーブデータが破損しているため読み込めませんでした。NEW GAMEで新しく始めてください。"}}}
 function refreshTitle(){$("#bc").disabled=!lsGet(SK);$("#tn").textContent=""}
@@ -647,7 +648,7 @@ function mvColor(depth,rb){
   let f=Math.max(0,Math.min(1,(hn-hs)/.18));if(ty===3)f*=.5;if(VIS.S)f*=1-.5*visSm(.35,.8,t.cellSlope[Math.min(j,N-1)*N+Math.min(i,N-1)]);if(cw)f*=1-.5*wv;if(depth<10)f=0;c.lerp(w,f);if(t.pd&&EM.cols){const pv=t.pd[k];if(pv>.5||pv<-.5)c.lerp(EM.cols[pv>0?1:0],Math.min(.65,Math.abs(pv)/25))}if(EM.sc&&EM.on&&EM.mode==='region'){const dg=EM.drag;if(dg&&dg.k==='rect'&&i>=dg.i0&&i<=dg.i1&&j>=dg.j0&&j<=dg.j1)c.lerp(dg.add?EM.sc.add:EM.sc.sub,.45);else if(EM.sel&&EM.sel[k]){const bd=EM.bd&&EM.bd[k];c.lerp(bd?EM.sc.bd:EM.sc.sel,bd?.8:.38)}}const v=.93+.14*h01(k);col.setXYZ(k,c.r*v,c.g*v,c.b*v)}
  col.needsUpdate=true}
 function mvCam(){const c=MV.cam,t=MV.t,cp=Math.cos(MV.pitch),gy=t?yOf(t,tSample(t,MV.tx,MV.tz)):30,w=Math.max(0,Math.min(1,(700-MV.d)/600)),ly=(t?(t.emax-t.base)*YS*.22:30)*(1-w)+gy*w,cx=MV.tx+MV.d*cp*Math.sin(MV.yaw),cz=MV.tz+MV.d*cp*Math.cos(MV.yaw);let cy=ly+MV.d*Math.sin(MV.pitch);if(t)cy=Math.max(cy,yOf(t,tSample(t,cx,cz))+6);c.position.set(cx,cy,cz);c.lookAt(MV.tx,ly,MV.tz)}
-function mvDraw(){if(MV.q||!MV.ok||!MV.box||!MV.box.isConnected||MV.box.offsetParent===null)return;MV.q=requestAnimationFrame(()=>{MV.q=0;try{mvCam();MV.r.render(MV.sc,MV.cam)}catch(e){console.error(e)}})}
+function mvDraw(){if(MV.q||!MV.ok||!MV.box||!MV.box.isConnected||MV.box.offsetParent===null)return;MV.q=requestAnimationFrame(()=>{MV.q=0;try{mvCam();courseGizmoSync();MV.r.render(MV.sc,MV.cam)}catch(e){console.error(e)}})}
 function mvZoom(f){MV.d=Math.max(55,Math.min(5600,MV.d*f));mvDraw()}
 function mvPan(dx,dy){const k=MV.d*.73/Math.max(300,MV.cv.clientHeight),s=Math.sin(MV.yaw),c=Math.cos(MV.yaw),lim=(MV.t?MV.t.size:240)*.45;MV.tx=Math.max(-lim,Math.min(lim,MV.tx-c*dx*k-s*dy*k*1.26));MV.tz=Math.max(-lim,Math.min(lim,MV.tz+s*dx*k-c*dy*k*1.26));mvDraw()}
 function mvFit(){const a=MV.cam?MV.cam.aspect:1.5,T=MV.t,hr=T?(T.emax-T.base)*YS/T.size:.19,z=(T?T.size:640)/640*900*(1+1.2*hr)/1.23;MV.d=Math.min(5600,z*Math.max(1,1.3/a))}
@@ -706,226 +707,367 @@ function mapPage(){return '<div class="map m3 big" id="mapbox"></div>'}
 function seasonOf(d){return['冬','冬','早春','春','春','初夏','夏','夏','初秋','秋','晩秋','初冬'][+d.split('-')[1]-1]}
 
 
-/* ===== v0.5.0 スキーコース建設 ===== */
+/* ===== v0.6.0 スキーコース建設(新システム) =====
+   データ: G.map.ski={v:1,n,courses:[{id,name,w(基本幅m),pts:[{x,z,hi,ho,w}],j:{a:{cid,seg,u},b:{cid,seg,u}}}]}
+   - 座標x,zはワールド単位(1単位=10m)。幅はメートル(m)で保持し、描画時に /OBJ_UNIT_M で換算する。
+   - hi/ho=制御点から手前/先のベジェ制御点へのオフセット(null=自動)。 w=その地点の幅(null=基本幅)。
+   - j.a/j.b=始点/終点が他コースの曲線(seg番目のベジェ区間のu位置)に接続していることを表す接続関係。
+   - 3Dメッシュは保存せず、このデータと現在の地形から毎回再生成する(地形データには一切書き込まない)。 */
 const COURSE_COLORS={初級:0x32b86b,中級:0x3488e8,上級:0xe34b4b,最上級:0x252a32};
-function validCourseList(a){
- if(a===undefined)return true;
- if(!Array.isArray(a)||a.length>100)return false;
- const ids=new Set(),nodes=new Map();
- for(const c of a){
-  if(!c||typeof c!=='object'||typeof c.id!=='string'||!c.id||c.id.length>80||ids.has(c.id)||typeof c.name!=='string'||c.name.length>60||!Array.isArray(c.points)||c.points.length<2||c.points.length>2000||!c.points.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=1200&&Math.abs(p[1])<=1200)||!Number.isFinite(c.width)||c.width<10||c.width>100)return false;
-  ids.add(c.id);
-  for(const side of ['A','B']){
-   const key='node'+side,node=c[key];
-   if(node!==undefined){
-    if(typeof node!=='string'||!node||node.length>80)return false;
-    const p=c.points[side==='A'?0:c.points.length-1],entry=nodes.get(node);
-    if(entry&&Math.hypot(entry.x-p[0],entry.z-p[1])>0.5)return false;
-    if(entry)entry.count++;else nodes.set(node,{x:p[0],z:p[1],count:1});
-   }
-  }
- }
- for(const n of nodes.values())if(n.count<2)return false;
- return true;
-}
-function sanitizeCourseList(list){
- if(!Array.isArray(list))return [];
- const clean=[],ids=new Set();
- for(const c of list.slice(0,100)){
-  if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.id!=='string'||!c.id||c.id.length>80||ids.has(c.id)||typeof c.name!=='string'||c.name.length>60||!Array.isArray(c.points)||c.points.length<2||c.points.length>2000||!c.points.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=1200&&Math.abs(p[1])<=1200)||!Number.isFinite(c.width))continue;
-  ids.add(c.id);c.width=Math.max(10,Math.min(100,c.width));clean.push(c);
- }
- normalizeCourseNodes(clean);
- return clean;
-}
-function normalizeCourseNodes(list){
- if(!Array.isArray(list))return false;
- const nodes=new Map(),bad=new Set();
- for(const c of list){
-  if(!c||typeof c!=='object'||!Array.isArray(c.points)||c.points.length<2)continue;
-  for(const side of ['A','B']){
-   const key='node'+side,node=c[key];if(node===undefined)continue;
-   if(typeof node!=='string'||!node||node.length>80){bad.add(node);continue}
-   const p=c.points[side==='A'?0:c.points.length-1],entry=nodes.get(node);
-   if(entry&&Math.hypot(entry.x-p[0],entry.z-p[1])>0.5)bad.add(node);
-   if(entry)entry.count++;else nodes.set(node,{x:p[0],z:p[1],count:1});
-  }
- }
- for(const [node,entry] of nodes)if(entry.count<2)bad.add(node);
- for(const c of list)if(c&&typeof c==='object')for(const side of ['A','B'])if(bad.has(c['node'+side]))delete c['node'+side];
- return true;
-}
-function courseData(){if(!G.map.courses)G.map.courses=[];return G.map.courses}
-function courseSample(points,t){
- const out=[];if(!Array.isArray(points)||points.length<2)return out;const step=Math.max(3,Math.min(6,t.cs*.55));
- for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/step));for(let k=0;k<n;k++){const u=k/n,p=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];if(!out.length||Math.hypot(p[0]-out[out.length-1][0],p[1]-out[out.length-1][1])>.05)out.push(p)}}
- out.push([...points[points.length-1]]);return out;
-}
-function courseMetrics(points,t){
- const p=courseSample(points,t);let len=0,horiz=0,vert=0,maxSlope=0;
- for(let i=1;i<p.length;i++){const dx=p[i][0]-p[i-1][0],dz=p[i][1]-p[i-1][1],dh=tSample(t,p[i][0],p[i][1])-tSample(t,p[i-1][0],p[i-1][1]),h=Math.hypot(dx,dz);horiz+=h;vert+=Math.abs(dh);len+=Math.hypot(h,dh);if(h>0)maxSlope=Math.max(maxSlope,Math.atan(Math.abs(dh)/h)*180/Math.PI)}
- const avgSlope=horiz?Math.atan(vert/horiz)*180/Math.PI:0;
- const grade=Math.max(avgSlope,maxSlope*.65);
- const difficulty=grade<10?'初級':grade<18?'中級':grade<27?'上級':'最上級';
- return{points:p,length:len,avgSlope,maxSlope,difficulty};
-}
-function courseMakeGeometry(c,t){
- const m=courseMetrics(c.points,t),p=m.points;if(p.length<2)return null;const pos=[],idx=[],half=c.width/2;
- for(let i=0;i<p.length;i++){
-  const a=p[Math.max(0,i-1)],b=p[i],d=p[Math.min(p.length-1,i+1)];
-  const n1x=-(b[1]-a[1]),n1z=b[0]-a[0],l1=Math.hypot(n1x,n1z)||1;
-  const n2x=i===p.length-1?n1x:-(d[1]-b[1]),n2z=i===p.length-1?n1z:d[0]-b[0],l2=Math.hypot(n2x,n2z)||1;
-  let nx=n1x/l1+n2x/l2,nz=n1z/l1+n2z/l2,nl=Math.hypot(nx,nz);
-  if(nl<.001){nx=n2x/l2;nz=n2z/l2;nl=1}
-  nx/=nl;nz/=nl;
-  const dot=Math.max(.4,Math.abs(nx*(n2x/l2)+nz*(n2z/l2)));
-  const offset=Math.min(half*2.5,half/dot);
-  for(const side of [-1,1]){const x=b[0]+nx*offset*side,z=b[1]+nz*offset*side,y=yOf(t,tSample(t,x,z))+.25;pos.push(x,y,z)}
-  if(i<p.length-1){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
- }
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return{geometry:g,metrics:m};
-}
+const CW={min:10,max:150,def:40},CMAX=40,PMAX=200,CU=OBJ_UNIT_M;
+const CC=new Map();
+const csm=x=>x*x*(3-2*x),cclamp=(v,a,b)=>Math.max(a,Math.min(b,v)),clen=h=>Math.hypot(h[0],h[1]);
+function ski(){if(!G.map.ski||!Array.isArray(G.map.ski.courses))G.map.ski={v:1,n:0,courses:[]};return G.map.ski}
+function cAll(){const a=ski().courses.slice();if(CS.draft)a.push(CS.draft);return a}
+function cFind(id){return ski().courses.find(c=>c.id===id)||(CS.draft&&CS.draft.id===id?CS.draft:null)}
+function cSel(){return ski().courses.find(c=>c.id===CS.sel)||null}
+function cDepends(id,on){/* idのコースが(直接・間接に)onへ接続しているか。訪問済み集合で循環を安全に処理し、深さ制限は設けない */
+ const seen=new Set(),st=[id];while(st.length){const q=st.pop();if(seen.has(q))continue;seen.add(q);const c=cFind(q);if(!c||!c.j)continue;for(const s of['a','b']){const j=c.j[s];if(!j)continue;if(j.cid===on)return true;st.push(j.cid)}}return false}
+function cOrder(list){/* 親コースが先になる順に並べる(循環があっても無限再帰しない) */
+ const out=[],seen=new Set(),by=new Map(list.map(c=>[c.id,c]));
+ const vis=c=>{if(seen.has(c.id))return;seen.add(c.id);for(const s of['a','b']){const j=c.j&&c.j[s];if(j&&by.has(j.cid))vis(by.get(j.cid))}out.push(c)};list.forEach(vis);return out}
+function sanitizeSki(s){
+ const out={v:1,n:0,courses:[],fix:0};if(!s||typeof s!=='object'||!Array.isArray(s.courses))return out;
+ out.n=Number.isFinite(s.n)?cclamp(s.n|0,0,9999):0;const ids=new Set(),fin=Number.isFinite,ok=v=>fin(v)&&Math.abs(v)<=1200;
+ const hv=h=>Array.isArray(h)&&h.length===2&&ok(h[0])&&ok(h[1])?[h[0],h[1]]:null;
+ for(const c of s.courses.slice(0,CMAX)){
+  if(!c||typeof c!=='object'||typeof c.id!=='string'||!c.id||c.id.length>80||ids.has(c.id)||c.id==='__draft'||!Array.isArray(c.pts))continue;
+  const pts=[];for(const p of c.pts.slice(0,PMAX)){if(!p||!ok(p.x)||!ok(p.z))continue;pts.push({x:p.x,z:p.z,hi:hv(p.hi),ho:hv(p.ho),w:fin(p.w)?cclamp(p.w,CW.min,CW.max):null})}
+  if(pts.length<2)continue;ids.add(c.id);
+  out.courses.push({id:c.id,name:typeof c.name==='string'?c.name.slice(0,60):'コース',w:fin(c.w)?cclamp(c.w,CW.min,CW.max):CW.def,pts,j:(c.j&&typeof c.j==='object')?{a:c.j.a,b:c.j.b}:{}})}
+ for(const c of out.courses)for(const sd of['a','b']){const j=c.j[sd];if(j==null){delete c.j[sd];continue}
+  if(typeof j!=='object'||typeof j.cid!=='string'||!ids.has(j.cid)||j.cid===c.id||!fin(j.seg)||!fin(j.u)){delete c.j[sd];out.fix++}
+  else{const par=out.courses.find(x=>x.id===j.cid),sg=cclamp(j.seg|0,0,par.pts.length-2),uu=cclamp(j.u,0,1);if(sg!==(j.seg|0)||uu!==j.u)out.fix++;c.j[sd]={cid:j.cid,seg:sg,u:uu}}}
+ const find=id=>out.courses.find(x=>x.id===id);
+ const loops=c=>{const seen=new Set([c.id]),st=[c];while(st.length){const q=st.pop();for(const sd of['a','b']){const j=q.j[sd];if(!j)continue;if(j.cid===c.id)return true;if(!seen.has(j.cid)){seen.add(j.cid);st.push(find(j.cid))}}}return false};
+ for(const c of out.courses)if(loops(c)){c.j={};out.fix++}
+ return out}
+/* ---- 幾何 ---- */
+function tRend(t,x,z){/* 地形メッシュ(PlaneGeometryの三角形分割)と同じ高さ */
+ const K=t.k,h=t.h,fx=Math.max(0,Math.min(t.n-1e-4,(x+t.size/2)/t.cs)),fz=Math.max(0,Math.min(t.n-1e-4,(z+t.size/2)/t.cs)),i=fx|0,j=fz|0,u=fx-i,v=fz-j;
+ const a=h[j*K+i],b=h[(j+1)*K+i],c=h[(j+1)*K+i+1],d=h[j*K+i+1];
+ return yOf(t,u+v<=1?a+(d-a)*u+(b-a)*v:c+(b-c)*(1-u)+(d-c)*(1-v))}
+function cBz(P,seg,u){
+ seg=cclamp(seg|0,0,P.length-2);const A=P[seg],B=P[seg+1],x0=A.x,z0=A.z,x1=x0+A.ho[0],z1=z0+A.ho[1],x3=B.x,z3=B.z,x2=x3+B.hi[0],z2=z3+B.hi[1],m=1-u;
+ const x=m*m*m*x0+3*m*m*u*x1+3*m*u*u*x2+u*u*u*x3,z=m*m*m*z0+3*m*m*u*z1+3*m*u*u*z2+u*u*u*z3;
+ let tx=3*m*m*(x1-x0)+6*m*u*(x2-x1)+3*u*u*(x3-x2),tz=3*m*m*(z1-z0)+6*m*u*(z2-z1)+3*u*u*(z3-z2);
+ let l=Math.hypot(tx,tz);if(l<1e-6){tx=x3-x0;tz=z3-z0;l=Math.hypot(tx,tz)||1}
+ return{x,z,tx:tx/l,tz:tz/l,w:A.w+(B.w-A.w)*csm(u)}}
+function cResolve(c,memo,stack){
+ /* 接続先を再帰的に解決する。循環は訪問中集合(stack)で検出し、深さ制限は設けない(階層は最大でもコース数=40)。
+    解決できない接続(存在しない/自己参照/循環)は無視して P.bad に記録し、呼び出し側が警告表示する。 */
+ if(memo.has(c.id))return memo.get(c.id);
+ stack=stack||new Set();stack.add(c.id);
+ const n=c.pts.length,P=c.pts.map(p=>({x:p.x,z:p.z,w:p.w==null?c.w:p.w,hi:null,ho:null,jt:null}));P.bad=[];P.level=0;P.joins={};
+ for(const side of['a','b']){const j=c.j&&c.j[side];if(!j)continue;const par=cFind(j.cid);
+  if(!par||par===c||stack.has(par.id)){P.bad.push(side);continue}
+  const PP=cResolve(par,memo,stack);if(!PP||PP.length<2){P.bad.push(side);continue}
+  const q=cBz(PP,j.seg,cclamp(j.u,0,1)),k=side==='a'?0:n-1;P[k].x=q.x;P[k].z=q.z;P[k].jt=[q.tx,q.tz];P.joins[side]=j;P.level=Math.max(P.level,Math.min(6,PP.level+1))}
+ stack.delete(c.id);memo.set(c.id,P);
+ for(let i=0;i<n;i++){const p=P[i],pr=P[i-1],nx=P[i+1],sp=c.pts[i];let T=[1,0];
+  const v=nx?[nx.x-p.x,nx.z-p.z]:pr?[p.x-pr.x,p.z-pr.z]:[1,0],vl=Math.hypot(v[0],v[1])||1;
+  if(pr&&nx){const dx=nx.x-pr.x,dz=nx.z-pr.z,l=Math.hypot(dx,dz)||1;T=[dx/l,dz/l]}
+  else if(p.jt){const s=Math.sign(p.jt[0]*v[0]+p.jt[1]*v[1])||1;T=[p.jt[0]*s,p.jt[1]*s]}else T=[v[0]/vl,v[1]/vl];
+  const lo=nx?Math.hypot(nx.x-p.x,nx.z-p.z)/3:0,li=pr?Math.hypot(p.x-pr.x,p.z-pr.z)/3:0;
+  p.ho=sp.ho?[sp.ho[0],sp.ho[1]]:[T[0]*lo,T[1]*lo];p.hi=sp.hi?[sp.hi[0],sp.hi[1]]:[-T[0]*li,-T[1]*li];
+  p.autoO=!sp.ho;p.autoI=!sp.hi}
+ return P}
+function cDense(P){
+ const D=[];let s=0,last=null;
+ for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],cp=clen(A.ho)+Math.hypot(B.x-A.x,B.z-A.z)+clen(B.hi),m=Math.max(6,Math.min(80,Math.ceil(cp/.5)));
+  for(let k=0;k<=m;k++){if(k===m&&i<P.length-2)break;const u=k/m,q=cBz(P,i,u);if(last)s+=Math.hypot(q.x-last.x,q.z-last.z);q.s=s;q.seg=i;q.u=u;D.push(q);last=q}}
+ return D}
+function cUni(D,ds){
+ const L=D[D.length-1].s,n=Math.max(2,Math.round(L/ds)+1),U=[];let j=0;
+ for(let k=0;k<n;k++){const s=L*k/(n-1);while(j<D.length-2&&D[j+1].s<s)j++;const a=D[j],b=D[j+1],f=b.s>a.s?cclamp((s-a.s)/(b.s-a.s),0,1):0;U.push({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,w:a.w+(b.w-a.w)*f,s})}
+ return U}
+function cBlur(a,r,it){let n=a.length,b=new Float32Array(n),cur=Float32Array.from(a);for(let q=0;q<it;q++){for(let i=0;i<n;i++){let s=0;for(let k=-r;k<=r;k++)s+=cur[Math.min(n-1,Math.max(0,i+k))];b[i]=s/(2*r+1)}cur=Float32Array.from(b)}return cur}
+function cDrop(id){const e=CC.get(id);if(!e)return;if(MV.courseGrp){if(e.mesh)MV.courseGrp.remove(e.mesh);if(e.line)MV.courseGrp.remove(e.line)}
+ for(const o of[e.mesh,e.line])if(o){o.geometry.dispose();o.material.dispose()}CC.delete(id)}
+let CBASE=null,CEDGE=null;
+function courseBuild(c,memo){
+ const t=MV.t;if(!t||!MV.courseGrp)return;cDrop(c.id);if(!CBASE){CBASE=new THREE.Color(0xdbe8f5);CEDGE=new THREE.Color(0xf4f8fc)}
+ const P=cResolve(c,memo),n=c.pts.length;
+ for(const side of['a','b'])if(P.joins[side]){const k=side==='a'?0:n-1;c.pts[k].x=P[k].x;c.pts[k].z=P[k].z}
+ if(n<2){CC.set(c.id,{id:c.id,P,D:[],U:[],mesh:null,line:null,st:null,len:0,bad:[]});return}
+ const D=cDense(P),Ltot=D[D.length-1].s,ds=Math.max(1.2,Ltot/1400),U=cUni(D,ds),M=U.length,draft=c.id==='__draft';
+ for(let i=0;i<M;i++){const a=U[Math.max(0,i-1)],b=U[Math.min(M-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,u=U[i];u.tx=dx/l;u.tz=dz/l;u.nx=-u.tz;u.nz=u.tx;u.hw=Math.max(.4,u.w/(2*CU))}
+ for(let i=1;i<M-1;i++){const a=U[i-1],b=U[i+1],d=Math.hypot(b.x-a.x,b.z-a.z)||1,ang=Math.abs(Math.atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz)),k=ang/d;if(k>1e-4)U[i].hw=Math.max(.4,Math.min(U[i].hw,.8/k))}
+ const Yc=new Float32Array(M),Tl=new Float32Array(M);
+ for(let i=0;i<M;i++){const u=U[i],wn=Math.max(u.hw,3);Yc[i]=tRend(t,u.x,u.z);Tl[i]=(tRend(t,u.x+u.nx*wn,u.z+u.nz*wn)-tRend(t,u.x-u.nx*wn,u.z-u.nz*wn))/(2*wn)}
+ const r=Math.max(2,Math.round(4/ds)),Ys=cBlur(Yc,r,3),Ts=cBlur(Tl,r,3);
+ /* 分岐・合流部: 接続端の幅を親の幅へ絞り、中心高さも親の雪面に合わせて、端の切り口が親の雪面内に収まるようにする */
+ for(const side of['a','b']){const j=P.joins[side];if(!j)continue;const pce=CC.get(j.cid);if(!pce||!pce.U.length)continue;
+  const pa=cParentAt(pce,j.seg,j.u);if(!pa)continue;let hmax=0;for(let i=0;i<M;i++)hmax=Math.max(hmax,U[i].hw);
+  const Lb=Math.max(6,4*Math.max(pa.hw,hmax)),Ltot2=U[M-1].s;
+  for(let i=0;i<M;i++){const dist=side==='a'?U[i].s:Ltot2-U[i].s;if(dist>=Lb)continue;const k=csm(dist/Lb);U[i].hw=Math.max(.4,pa.hw+(U[i].hw-pa.hw)*k);Ys[i]=pa.y+(Ys[i]-pa.y)*k}}
+ for(let i=0;i<M;i++)U[i].y=Ys[i];
+ const F=[-1,-.667,-.333,0,.333,.667,1],nc=F.length+2,pos=new Float32Array(M*nc*3),col=new Float32Array(M*nc*3),idx=[],cc=new THREE.Color();
+ for(let i=0;i<M;i++){const u=U[i],hw=u.hw,fe=Math.min(1.4,.5+.25*hw);
+  for(let j=0;j<nc;j++){const sk=j===0||j===nc-1,o=j===0?-(hw+fe):j===nc-1?hw+fe:F[j-1]*hw,x=u.x+u.nx*o,z=u.z+u.nz*o,T=tRend(t,x,z);
+   let y;if(sk)y=T+.02;else y=Math.max(T+.08,Math.min(T+.35,Ys[i]+Ts[i]*.8*o));
+   const e=sk?1:Math.pow(Math.abs(o)/hw,3)*.6,nv=.965+.07*(.6*visVN(x,z,1.7,91)+.4*visVN(x,z,.7,92)),q=(i*nc+j)*3;
+   cc.copy(CBASE).lerp(CEDGE,e);pos[q]=x;pos[q+1]=y;pos[q+2]=z;col[q]=cc.r*nv;col[q+1]=cc.g*nv;col[q+2]=cc.b*nv}
+  if(i<M-1)for(let j=0;j<nc-1;j++){const a=i*nc+j,b=a+1,cq=a+nc,d=cq+1;idx.push(a,cq,b,b,cq,d)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+ const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2-P.level,polygonOffsetUnits:-2-P.level,transparent:draft,opacity:draft?.8:1});
+ const mesh=new THREE.Mesh(g,mat);mesh.renderOrder=3;mesh.userData.courseId=c.id;
+ /* 統計(実寸): 縦はYS、横はCUで換算 */
+ const Lm=U[M-1].s*CU,k=Math.max(1,Math.round(6/ds));let vert=0,mx=0;
+ for(let i=0;i<M-1;i++)vert+=Math.abs(Ys[i+1]-Ys[i]);
+ for(let i=0;i+k<M;i++){const dh=Math.abs(Ys[i+k]-Ys[i])/YS,dl=(U[i+k].s-U[i].s)*CU;if(dl>0)mx=Math.max(mx,Math.atan(dh/dl)*180/Math.PI)}
+ const avg=Lm>0?Math.atan(vert/YS/Lm)*180/Math.PI:0,grade=Math.max(avg,mx*.65),diff=grade<10?'初級':grade<18?'中級':grade<27?'上級':'最上級';
+ const st={len:Lm,drop:(Ys[0]-Ys[M-1])/YS,avg,max:mx,diff};
+ const lp=new Float32Array(M*3);for(let i=0;i<M;i++){lp[i*3]=U[i].x;lp[i*3+1]=Ys[i]+.4;lp[i*3+2]=U[i].z}
+ const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lp,3));
+ const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:draft?0xffd43b:(COURSE_COLORS[diff]||0x32b86b)}));line.renderOrder=4;line.frustumCulled=false;
+ MV.courseGrp.add(mesh);MV.courseGrp.add(line);CC.set(c.id,{id:c.id,P,D,U,mesh,line,st,len:U[M-1].s,bad:P.bad.slice()})}
+function cParentAt(ce,seg,u){
+ const D=ce.D,U=ce.U;let bi=-1,bd=1e9;for(let i=0;i<D.length;i++){if(D[i].seg===seg){const e=Math.abs(D[i].u-u);if(e<bd){bd=e;bi=i}}}
+ if(bi<0||!U.length)return null;const s=D[bi].s;let lo=0,hi=U.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(U[m].s<=s)lo=m;else hi=m}
+ const a=U[lo],b=U[hi],f=b.s>a.s?cclamp((s-a.s)/(b.s-a.s),0,1):0;return{hw:a.hw+(b.hw-a.hw)*f,y:a.y+(b.y-a.y)*f}}
+function courseUpdate(ids){
+ const memo=new Map(),set=new Set(ids),all=cAll();let ch=true;
+ while(ch){ch=false;for(const c of all)if(!set.has(c.id)&&c.j&&((c.j.a&&set.has(c.j.a.cid))||(c.j.b&&set.has(c.j.b.cid)))){set.add(c.id);ch=true}}
+ for(const c of cOrder(all))if(set.has(c.id))courseBuild(c,memo);
+ courseGizmos();mvDraw()}
+function courseClearAll(){/* コース用の3Dオブジェクトを全て破棄する(地形側のオブジェクトには触れない) */
+ for(const id of[...CC.keys()])cDrop(id);CC.clear();
+ if(MV.sc){if(MV.courseGrp)MV.sc.remove(MV.courseGrp);if(MV.giz){MV.sc.remove(MV.giz);MV.giz.traverse(o=>{if(o.isLine)o.geometry.dispose()})}}
+ MV.courseGrp=null;MV.giz=null;MV.cSrc=null;MV.cT=null}
 function mvCourseRefresh(){
  if(!MV.sc||!MV.t||!G)return;
- if(MV.courseGrp){MV.sc.remove(MV.courseGrp);MV.courseGrp.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}
- const group=new THREE.Group(),t=MV.t;(G.map&&Array.isArray(G.map.courses)?G.map.courses:[]).forEach(c=>{const built=courseMakeGeometry(c,t);if(!built)return;const color=COURSE_COLORS[built.metrics.difficulty]||0x32b86b;const mesh=new THREE.Mesh(built.geometry,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.9,metalness:0}));mesh.renderOrder=3;mesh.userData.courseId=c.id;group.add(mesh)});
- MV.sc.add(group);MV.courseGrp=group;mvDraw();
-}
-function courseSnapPreview(p){
- if(!MV.sc||!MV.t||!p)return;
- let best=null,dist=18;
- const pathLength=pts=>{let n=0;for(let i=1;i<pts.length;i++)n+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return n};
- for(const c of courseData())for(let i=0;i<c.points.length-1;i++){
-  const a=c.points[i],b=c.points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],ll=dx*dx+dz*dz;if(ll<1)continue;
-  const u=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/ll)),q=[a[0]+u*dx,a[1]+u*dz],d=Math.hypot(p.x-q[0],p.z-q[1]);
-  if(d<dist){const seg=Math.sqrt(ll),before=pathLength(c.points.slice(0,i+1))+seg*u,after=pathLength(c.points.slice(i+1))+seg*(1-u);best=before<15?[...c.points[0]]:after<15?[...c.points[c.points.length-1]]:q;dist=d}
- }
- if(!best){if(CS.snapPreview){MV.sc.remove(CS.snapPreview);CS.snapPreview.geometry.dispose();CS.snapPreview.material.dispose();CS.snapPreview=null}return}
- if(!CS.snapPreview){CS.snapPreview=new THREE.Mesh(new THREE.SphereGeometry(3.5,12,8),new THREE.MeshBasicMaterial({color:0xffd43b,depthTest:false}));CS.snapPreview.renderOrder=21;MV.sc.add(CS.snapPreview)}
- CS.snapPreview.position.set(best[0],yOf(MV.t,tSample(MV.t,best[0],best[1]))+1.5,best[1]);mvDraw();
-}
-function courseLinePreview(){
- if(!MV.sc||!MV.t)return;if(CS.preview){MV.sc.remove(CS.preview);CS.preview.geometry.dispose();CS.preview.material.dispose();CS.preview=null}
- if(CS.points.length<2)return;const pts=CS.points.map(p=>new THREE.Vector3(p[0],yOf(MV.t,tSample(MV.t,p[0],p[1]))+.45,p[1])),geo=new THREE.BufferGeometry().setFromPoints(pts),line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xffd43b,depthTest:false}));line.renderOrder=20;MV.sc.add(line);CS.preview=line;mvDraw();
-}
-function courseRemovePreview(){if(CS.preview&&MV.sc){MV.sc.remove(CS.preview);CS.preview.geometry.dispose();CS.preview.material.dispose()}CS.preview=null;if(CS.snapPreview&&MV.sc){MV.sc.remove(CS.snapPreview);CS.snapPreview.geometry.dispose();CS.snapPreview.material.dispose()}CS.snapPreview=null}
-function courseFinish(points){
- const t=MV.t;if(!t||points.length<2){toast('コースには2点以上必要です');return}
- const clean=[points[0]];for(let i=1;i<points.length;i++)if(Math.hypot(points[i][0]-clean[clean.length-1][0],points[i][1]-clean[clean.length-1][1])>=4)clean.push(points[i]);
- if(clean.length<2||courseMetrics(clean,t).length<30){toast('コースが短すぎます。もう少し長く描いてください');return}
- const list=courseData();if(list.length>=100){toast('コースは最大100本までです');return}
- const before=JSON.stringify(list),previousSelected=CS.selected,snapRadius=18;
- const splitNodes=new Set(),makeNode=()=> 'N_'+Date.now().toString(36)+'_'+(++CS.seq).toString(36);
- const pathLength=pts=>{let n=0;for(let i=1;i<pts.length;i++)n+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return n};
- const attachPoint=p=>{
-  let best=null;
-  for(const c of list)for(let i=0;i<c.points.length-1;i++){
-   const a=c.points[i],b=c.points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],ll=dx*dx+dz*dz;if(ll<1)continue;
-   const u=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/ll)),q=[a[0]+u*dx,a[1]+u*dz],d=Math.hypot(p[0]-q[0],p[1]-q[1]);
-   if(d<snapRadius&&(!best||d<best.d))best={c,i,u,q,d};
-  }
-  if(!best)return null;
-  const {c,i,u,q}=best,seg=Math.hypot(c.points[i+1][0]-c.points[i][0],c.points[i+1][1]-c.points[i][1]);
-  const beforeLen=pathLength(c.points.slice(0,i+1))+seg*u,afterLen=pathLength(c.points.slice(i+1))+seg*(1-u);
-  if(beforeLen<15&&!(c.nodeA&&splitNodes.has(c.nodeA))){if(!c.nodeA)c.nodeA=makeNode();return{point:[...c.points[0]],node:c.nodeA}}
-  if(afterLen<15&&!(c.nodeB&&splitNodes.has(c.nodeB))){if(!c.nodeB)c.nodeB=makeNode();return{point:[...c.points[c.points.length-1]],node:c.nodeB}}
-  if(list.length>=99)return null;
-  const left=c.points.slice(0,i+1).concat([[...q]]),right=[[...q]].concat(c.points.slice(i+1)),junction=makeNode(),oldNodeB=c.nodeB;
-  splitNodes.add(junction);c.points=left;c.nodeB=junction;
-  const split={id:'C_'+Date.now().toString(36)+'_'+(++CS.seq).toString(36),name:(c.name+'-分割').slice(0,60),points:right,width:c.width,nodeA:junction};
-  if(oldNodeB)split.nodeB=oldNodeB;
-  list.push(split);
-  return{point:[...q],node:junction};
- };
- const aJoin=attachPoint(clean[0]);if(aJoin)clean[0]=aJoin.point;
- const bJoin=attachPoint(clean[clean.length-1]);if(bJoin)clean[clean.length-1]=bJoin.point;
- if(aJoin&&bJoin&&Math.hypot(clean[0][0]-clean[clean.length-1][0],clean[0][1]-clean[clean.length-1][1])<4){list.splice(0,list.length,...JSON.parse(before));toast('同じ接続点を始点と終点に指定できません');return}
- const id='C_'+Date.now().toString(36)+'_'+(++CS.seq).toString(36),c={id,name:'コース'+String(list.length+1).padStart(2,'0'),points:clean,width:CS.width};
- if(aJoin)c.nodeA=aJoin.node;if(bJoin)c.nodeB=bJoin.node;
- list.push(c);CS.selected=id;
- if(!validCourseList(list)||!saveGame(true)){
-  list.splice(0,list.length,...JSON.parse(before));CS.selected=previousSelected;
-  toast('接続データまたは保存に問題があるため、コース作成を取り消しました。描画内容は保持しています');return;
- }
- courseRemovePreview();CS.points=[];CS.endpointFirst=null;
- mvCourseRefresh();courseRefreshPanel();
- toast(aJoin||bJoin?'既存コースに接続しました（途中接続は既存コースを分割）':'コースを作成しました');
-}
+ courseClearAll();MV.courseGrp=new THREE.Group();MV.sc.add(MV.courseGrp);MV.cSrc=ski();MV.cT=MV.t;
+ const memo=new Map();for(const c of cOrder(cAll()))courseBuild(c,memo);
+ courseGizmos();mvDraw()}
+/* G.map.ski と3D表示のコースが一致しているか確認し、ずれていれば再生成する(地形オブジェクトが同一でも判定する) */
+function courseSync(){if(G&&MV.sc&&MV.t&&(MV.cSrc!==ski()||MV.cT!==MV.t))mvCourseRefresh()}
+/* ゲーム切り替え時(新規開始・ロード・タイトル復帰)にコース編集状態と3D表示を全て初期化する */
+function courseSessionReset(){
+ const p=document.getElementById('cspanel');if(p)p.remove();
+ CS.on=false;CS.mode='edit';CS.tool='move';CS.showEdit=true;CS.width=CW.def;CS.draft=null;CS.sel=null;CS.selPt=-1;CS.drag=null;CS.tap=null;CS.snap=null;CS.pointerId=null;CS.hist=[];CS.redo=[];CS.sb=null;
+ courseClearAll();if(MV.cv)MV.cv.style.cursor='grab'}
+/* ---- ギズモ(制御点・ハンドル) ---- */
+let CG=null;
+function cGfx(){if(CG)return CG;const mk=c=>new THREE.MeshBasicMaterial({color:c,depthTest:false});
+ CG={sph:new THREE.SphereGeometry(1,14,10),n:mk(0xffffff),s:mk(0xffd43b),a:mk(0x3ddc84),b:mk(0xff5d5d),j:mk(0xc77dff),h:mk(0x37d4ff),sn:mk(0xffd43b),hl:new THREE.LineBasicMaterial({color:0x37d4ff,depthTest:false})};return CG}
+const cY=(x,z)=>tRend(MV.t,x,z)+.3;
+function cTargets(){
+ const out=[],src=CS.mode==='draw'?CS.draft:cSel();if(!src)return out;const ce=CC.get(src.id);if(!ce)return out;
+ ce.P.forEach((p,i)=>out.push({k:'pt',i,x:p.x,z:p.z}));
+ if(CS.mode==='edit'&&CS.selPt>=0&&ce.P[CS.selPt]){const p=ce.P[CS.selPt];
+  if(clen(p.ho)>1e-6)out.push({k:'ho',i:CS.selPt,x:p.x+p.ho[0],z:p.z+p.ho[1]});
+  if(clen(p.hi)>1e-6)out.push({k:'hi',i:CS.selPt,x:p.x+p.hi[0],z:p.z+p.hi[1]})}
+ return out}
+function courseGizmos(){
+ if(!MV.sc)return;
+ if(MV.giz){MV.sc.remove(MV.giz);MV.giz.traverse(o=>{if(o.isLine)o.geometry.dispose()})}
+ const g=MV.giz=new THREE.Group();MV.sc.add(g);
+ if(!CS.on||!MV.t||(CS.mode==='edit'&&!CS.showEdit)){mvDraw();return}
+ const X=cGfx(),src=CS.mode==='draw'?CS.draft:cSel(),ce=src&&CC.get(src.id),n=src?src.pts.length:0;
+ for(const tg of cTargets()){let m;
+  if(tg.k==='pt'){const sel=CS.mode==='edit'&&tg.i===CS.selPt,j=src.j&&((tg.i===0&&src.j.a)||(tg.i===n-1&&src.j.b));
+   m=new THREE.Mesh(X.sph,sel?X.s:j?X.j:tg.i===0?X.a:tg.i===n-1?X.b:X.n);m.userData.px=sel?13:11}
+  else{m=new THREE.Mesh(X.sph,X.h);m.userData.px=9;const p=ce.P[tg.i],ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(p.x,cY(p.x,p.z),p.z),new THREE.Vector3(tg.x,cY(tg.x,tg.z),tg.z)]),X.hl);ln.renderOrder=29;ln.frustumCulled=false;g.add(ln)}
+  m.position.set(tg.x,cY(tg.x,tg.z),tg.z);m.renderOrder=30;g.add(m)}
+ if(CS.snap){const m=new THREE.Mesh(X.sph,X.sn);m.userData.px=14;m.position.set(CS.snap.x,cY(CS.snap.x,CS.snap.z),CS.snap.z);m.renderOrder=31;g.add(m)}
+ mvDraw()}
+function courseGizmoSync(){
+ if(!MV.giz||!MV.cam||!MV.cv)return;const f=2*Math.tan(MV.cam.fov*Math.PI/360)/Math.max(1,MV.cv.clientHeight);
+ for(const m of MV.giz.children)if(m.userData&&m.userData.px){const s=m.position.distanceTo(MV.cam.position)*f*m.userData.px;m.scale.set(s,s,s)}}
+/* ---- 画面座標とのやり取り ---- */
+function cCam(){mvCam();MV.cam.updateMatrixWorld()}
+function cProj(x,y,z){const v=new THREE.Vector3(x,y,z).project(MV.cam),r=MV.cv.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height,v.z]}
+function cK(){return MV.d*.73/Math.max(300,MV.cv.clientHeight)}
+function cSnapR(){return Math.max(1.5,cK()*26)}
+function cBound(v){const l=MV.t.size/2-2;return cclamp(v,-l,l)}
+function cHit(cx,cy,mouse){cCam();const rad=mouse?18:34;let best=null,bd=1e9;
+ for(const tg of cTargets()){const s=cProj(tg.x,cY(tg.x,tg.z),tg.z);if(s[2]>1)continue;const d=Math.hypot(s[0]-cx,s[1]-cy)*(tg.k==='pt'?1:.8);if(d<rad&&d<bd){bd=d;best=tg}}return best}
+function cPickCourse(cx,cy,rad,onlyId){cCam();let best=null;
+ for(const[id,ce]of CC){if(id==='__draft'||(onlyId&&id!==onlyId))continue;
+  for(let i=0;i<ce.D.length;i+=2){const q=ce.D[i],s=cProj(q.x,cY(q.x,q.z),q.z);if(s[2]>1)continue;const d=Math.hypot(s[0]-cx,s[1]-cy);if(d<rad&&(!best||d<best.d))best={id,seg:q.seg,u:q.u,d}}}
+ return best}
+function cSnap(x,z,exId,r){
+ let best=null,bd=r*r;
+ for(const c of ski().courses){if(c.id===exId||(exId&&cDepends(c.id,exId)))continue;const ce=CC.get(c.id);if(!ce)continue;
+  for(const q of ce.D){const d=(q.x-x)*(q.x-x)+(q.z-z)*(q.z-z);if(d<bd){bd=d;best={cid:c.id,seg:q.seg,u:q.u}}}}
+ if(best){const ce=CC.get(best.cid),q=cBz(ce.P,best.seg,best.u);best.x=q.x;best.z=q.z}
+ return best}
+/* ---- 編集操作 ---- */
+function cCommit(before){
+ const now=JSON.stringify(ski().courses);if(before===now)return true;
+ CS.hist.push(before);if(CS.hist.length>60)CS.hist.shift();CS.redo=[];
+ if(!saveGame(true)){ski().courses=JSON.parse(before);CS.hist.pop();toast('保存に失敗したため操作を取り消しました');return false}return true}
+function cStep(dir){
+ /* 元に戻す/やり直し。保存に失敗した場合はメモリ・履歴・選択を実行前へ戻す */
+ const from=dir==='undo'?CS.hist:CS.redo,to=dir==='undo'?CS.redo:CS.hist;
+ if(!from.length){toast(dir==='undo'?'元に戻せる操作がありません':'やり直せる操作がありません');return false}
+ const cur=JSON.stringify(ski().courses),selS=CS.sel,selP=CS.selPt;
+ ski().courses=JSON.parse(from[from.length-1]);
+ if(!saveGame(true)){ski().courses=JSON.parse(cur);CS.sel=selS;CS.selPt=selP;toast('保存に失敗したため、操作を取り消しました');mvCourseRefresh();courseRefreshPanel();return false}
+ from.pop();to.push(cur);if(to.length>60)to.shift();
+ if(CS.sel&&!cSel())CS.sel=null;const c=cSel();if(!c||CS.selPt>=c.pts.length)CS.selPt=-1;
+ mvCourseRefresh();courseRefreshPanel();return true}
+function cUndo(){if(CS.draft){cDraftBack();return}cStep('undo')}
+function cRedo(){cStep('redo')}
+function cNewId(){return'C_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6)}
+function cInsert(c,seg,u){
+ const ce=CC.get(c.id);if(!ce||c.pts.length>=PMAX)return -1;const P=ce.P,A=P[seg],B=P[seg+1];if(!A||!B)return -1;
+ const L=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],p0=[A.x,A.z],c0=[A.x+A.ho[0],A.z+A.ho[1]],c1=[B.x+B.hi[0],B.z+B.hi[1]],p1=[B.x,B.z];
+ const q0=L(p0,c0,u),q1=L(c0,c1,u),q2=L(c1,p1,u),r0=L(q0,q1,u),r1=L(q1,q2,u),s=L(r0,r1,u),pa=c.pts[seg],pb=c.pts[seg+1];
+ for(const[pt,R]of[[pa,A],[pb,B]]){if(!pt.hi)pt.hi=[R.hi[0],R.hi[1]];if(!pt.ho)pt.ho=[R.ho[0],R.ho[1]]}/* 隣の区間の形を保つため手動化 */
+ pa.ho=[q0[0]-A.x,q0[1]-A.z];pb.hi=[q2[0]-B.x,q2[1]-B.z];
+ let nw=null;if(pa.w!=null||pb.w!=null){const a=pa.w==null?c.w:pa.w,b=pb.w==null?c.w:pb.w;nw=Math.round(a+(b-a)*csm(u))}
+ c.pts.splice(seg+1,0,{x:s[0],z:s[1],hi:[r0[0]-s[0],r0[1]-s[1]],ho:[r1[0]-s[0],r1[1]-s[1]],w:nw});
+ for(const o of ski().courses)for(const sd of['a','b']){const j=o.j&&o.j[sd];if(!j||j.cid!==c.id)continue;
+  if(j.seg>seg)j.seg++;else if(j.seg===seg){if(j.u<u)j.u=u>0?j.u/u:0;else{j.seg=seg+1;j.u=(j.u-u)/((1-u)||1)}}}
+ return seg+1}
+function cDelPt(c,k){
+ const n=c.pts.length;if(n<=2){toast('コースには2地点以上が必要です');return false}
+ for(const o of ski().courses)for(const sd of['a','b']){const j=o.j&&o.j[sd];if(!j||j.cid!==c.id)continue;
+  if(k===0){if(j.seg===0)j.u=0;else j.seg--}
+  else if(k===n-1){if(j.seg===k-1){j.seg=k-2;j.u=1}}
+  else{if(j.seg===k-1)j.u*=.5;else if(j.seg===k){j.seg=k-1;j.u=.5+j.u*.5}else if(j.seg>k)j.seg--}}
+ if(k===0&&c.j)delete c.j.a;if(k===n-1&&c.j)delete c.j.b;
+ c.pts.splice(k,1);return true}
+function cDelCourse(id){
+ const list=ski().courses,i=list.findIndex(x=>x.id===id);if(i<0)return;
+ for(const o of list)if(o.j)for(const sd of['a','b'])if(o.j[sd]&&o.j[sd].cid===id)delete o.j[sd];/* 位置はbuild時にptsへ書き戻し済みなので形状は保たれる */
+ list.splice(i,1);if(CS.sel===id){CS.sel=null;CS.selPt=-1}}
+/* ---- 新規作成(ドラフト) ---- */
+function cPlace(p){
+ const x=cBound(p.x),z=cBound(p.z),sn=cSnap(x,z,null,cSnapR());
+ if(!CS.draft){
+  if(ski().courses.length>=CMAX){toast('コースは最大'+CMAX+'本までです');return}
+  CS.draft={id:'__draft',name:'作成中',w:CS.width,pts:[{x:sn?sn.x:x,z:sn?sn.z:z,hi:null,ho:null,w:null}],j:{}};
+  if(sn){CS.draft.j.a={cid:sn.cid,seg:sn.seg,u:sn.u};toast('既存コースから分岐します')}
+ }else{
+  if(CS.draft.pts.length>=PMAX){toast('地点数の上限です');return}
+  if(sn){const f=CS.draft.pts[CS.draft.pts.length-1];if(CS.draft.pts.length===1&&CS.draft.j.a&&CS.draft.j.a.cid===sn.cid&&Math.hypot(f.x-sn.x,f.z-sn.z)<3)return;
+   CS.draft.pts.push({x:sn.x,z:sn.z,hi:null,ho:null,w:null});CS.draft.j.b={cid:sn.cid,seg:sn.seg,u:sn.u};
+   courseUpdate(['__draft']);cFinish();return}
+  CS.draft.pts.push({x,z,hi:null,ho:null,w:null})}
+ courseUpdate(['__draft']);courseRefreshPanel()}
+function cDraftBack(){
+ if(!CS.draft)return;CS.draft.pts.pop();if(CS.draft.j&&CS.draft.pts.length<2)delete CS.draft.j.b;
+ if(!CS.draft.pts.length){CS.draft=null;cDrop('__draft')}else courseUpdate(['__draft']);courseGizmos();courseRefreshPanel()}
+function cCancelDraft(){if(!CS.draft)return;CS.draft=null;cDrop('__draft');courseGizmos();courseRefreshPanel();mvDraw()}
+function cFinish(){
+ const d=CS.draft;if(!d||d.pts.length<2){toast('始点と終点の2地点以上を配置してください');return}
+ const ce=CC.get('__draft');if(ce&&ce.st.len<30){toast('コースが短すぎます(30m以上)');return}
+ const sk=ski(),list=sk.courses;if(list.length>=CMAX){toast('コースは最大'+CMAX+'本までです');return}
+ const before=JSON.stringify(list);sk.n=(sk.n|0)+1;
+ const c={id:cNewId(),name:'コース'+String(sk.n).padStart(2,'0'),w:d.w,pts:d.pts,j:d.j};list.push(c);
+ CS.draft=null;cDrop('__draft');
+ if(!cCommit(before)){sk.n--;CS.draft=d;mvCourseRefresh();courseRefreshPanel();return}/* 保存失敗時は作成途中の内容を保持する */
+ CS.sel=c.id;CS.selPt=-1;CS.mode='edit';mvCourseRefresh();courseRefreshPanel();
+ toast((c.j.a||c.j.b)?'コースを作成しました(接続あり)':'コースを作成しました')}
+/* ---- ポインタ操作 ---- */
+function courseDown(e,P){
+ if(P.size!==1||(e.button!==undefined&&e.button!==0))return;
+ CS.pointerId=e.pointerId;CS.tap={x:e.clientX,y:e.clientY,moved:false};CS.drag=null;
+ if(CS.mode==='edit'&&!CS.showEdit)return;
+ const hit=cHit(e.clientX,e.clientY,e.pointerType==='mouse');
+ if(hit){CS.drag={k:hit.k,i:hit.i,before:JSON.stringify(ski().courses),moved:false,src:CS.mode==='draw'?'draft':'course'};
+  if(hit.k==='pt'&&CS.mode==='edit'&&CS.selPt!==hit.i){CS.selPt=hit.i;courseGizmos()}}}
+function courseCancelGesture(pid){
+ if(pid!==undefined&&CS.pointerId!==pid)return;
+ if(CS.drag&&CS.drag.moved&&CS.drag.src==='course'){ski().courses=JSON.parse(CS.drag.before);mvCourseRefresh()}
+ CS.drag=null;CS.tap=null;CS.pointerId=null;CS.snap=null;courseGizmos();mvDraw()}
+function courseMove(e,P){
+ if(CS.pointerId!==e.pointerId||P.size!==1)return false;
+ const d=CS.drag;
+ if(!d){if(CS.tap&&Math.hypot(e.clientX-CS.tap.x,e.clientY-CS.tap.y)>10)CS.tap.moved=true;return false}
+ const p=mvPick(e.clientX,e.clientY);if(!p)return true;
+ const c=d.src==='draft'?CS.draft:cSel(),ce=c&&CC.get(c.id);if(!c||!ce)return true;
+ const pt=c.pts[d.i],R=ce.P[d.i],n=c.pts.length;d.moved=true;CS.snap=null;
+ if(d.k==='pt'){
+  let x=cBound(p.x),z=cBound(p.z);
+  const side=d.i===0?'a':(d.i===n-1&&d.src!=='draft'?'b':null);
+  if(side){const sn=cSnap(x,z,c.id==='__draft'?null:c.id,cSnapR());c.j=c.j||{};
+   if(sn){c.j[side]={cid:sn.cid,seg:sn.seg,u:sn.u};x=sn.x;z=sn.z;CS.snap=sn}else delete c.j[side]}
+  pt.x=x;pt.z=z}
+ else{
+  let vx=p.x-R.x,vz=p.z-R.z;const l=Math.hypot(vx,vz)||1,nb=d.k==='ho'?c.pts[d.i+1]:c.pts[d.i-1],cap=nb?Math.max(1,1.5*Math.hypot(nb.x-R.x,nb.z-R.z)):20,nl=cclamp(l,.3,cap);
+  vx=vx/l*nl;vz=vz/l*nl;
+  const other=d.k==='ho'?R.hi:R.ho,ol=clen(other),ux=vx/nl,uz=vz/nl;
+  if(d.k==='ho'){pt.ho=[vx,vz];if(d.i>0)pt.hi=[-ux*(ol||nl),-uz*(ol||nl)]}
+  else{pt.hi=[vx,vz];if(d.i<n-1)pt.ho=[-ux*(ol||nl),-uz*(ol||nl)]}}
+ courseUpdate([c.id]);return true}
+function courseUp(e,P){
+ if(CS.pointerId!==e.pointerId)return;CS.pointerId=null;const d=CS.drag,tap=CS.tap;CS.drag=null;CS.tap=null;CS.snap=null;
+ if(d){
+  if(d.moved&&d.src==='course'){if(cCommit(d.before)){}else mvCourseRefresh()}
+  courseGizmos();courseRefreshPanel();return}
+ if(!tap||tap.moved||P.size>1)return;
+ const mouse=e.pointerType==='mouse';
+ if(CS.mode==='draw'){const p=mvPick(e.clientX,e.clientY);if(p)cPlace(p);return}
+ if(!CS.showEdit)return;
+ const rad=mouse?14:26,sel=cSel();
+ if(CS.tool==='add'&&sel){const q=cPickCourse(e.clientX,e.clientY,rad+8,sel.id);
+  if(q){const b=JSON.stringify(ski().courses),k=cInsert(sel,q.seg,q.u);if(k>=0){CS.selPt=k;if(!cCommit(b)){}mvCourseRefresh();courseRefreshPanel();return}}}
+ const q=cPickCourse(e.clientX,e.clientY,rad);
+ if(q){if(q.id!==CS.sel){CS.sel=q.id;CS.selPt=-1}}else CS.selPt=-1;
+ courseGizmos();courseRefreshPanel()}
+/* ---- パネル ---- */
 function courseToggle(){
  if(EM.on){toast('先に地形造成を終了してください');return}
  if(!MV.ok||!MV.t||!MV.box){toast('3Dマップを表示できないためコース建設を利用できません');return}
- CS.on=!CS.on;CS.pointerId=null;CS.points=[];CS.endpointFirst=null;courseRemovePreview();
- if(CS.on){MV.box.insertAdjacentHTML('beforeend',coursePanel());courseRefreshPanel();MV.cv.style.cursor='crosshair'}else{const p=document.getElementById('cspanel');if(p)p.remove();MV.cv.style.cursor='grab'}mvDraw();
-}
+ if(CS.on&&CS.draft&&CS.draft.pts.length>=2&&!confirm('作成中のコースを破棄して終了しますか？'))return;
+ if(CS.on&&CS.draft){CS.draft=null;cDrop('__draft')}
+ CS.on=!CS.on;CS.pointerId=null;CS.drag=null;CS.tap=null;CS.snap=null;
+ if(CS.on){ski();CS.mode=ski().courses.length?'edit':'draw';CS.showEdit=true;MV.box.insertAdjacentHTML('beforeend',coursePanel());MV.cv.style.cursor='crosshair'}
+ else{const p=document.getElementById('cspanel');if(p)p.remove();MV.cv.style.cursor='grab'}
+ courseGizmos();mvDraw()}
+function cRow(c){const ce=CC.get(c.id),st=ce&&ce.st,co=(COURSE_COLORS[st?st.diff:'初級']).toString(16).padStart(6,'0');
+ return'<div class="csitem"><i class="csdot" style="background:#'+co+'"></i><button class="btn csname '+(CS.sel===c.id?'on':'')+'" data-cs="select" data-id="'+E(c.id)+'">'+E(c.name)+(st?'・'+st.diff+'・'+Math.round(st.len)+'m':'')+(ce&&ce.bad&&ce.bad.length?' ⚠接続エラー':'')+'</button><button class="btn" data-cs="delete" data-id="'+E(c.id)+'">削除</button></div>'}
+function cSlider(id,lab,val){return'<label class="emr"><span>'+lab+' <b id="'+id+'-l">'+Math.round(val)+' m</b></span><input id="'+id+'" type="range" min="'+CW.min+'" max="'+CW.max+'" step="5" value="'+cclamp(Math.round(val/5)*5,CW.min,CW.max)+'"></label>'}
 function coursePanel(){
- const list=courseData(),selected=list.find(c=>c.id===CS.selected),w=selected?selected.width:CS.width;
- let rows='';for(const c of list){const m=courseMetrics(c.points,MV.t),co=(COURSE_COLORS[m.difficulty]||0x32b86b).toString(16).padStart(6,'0');rows+='<div class="csitem"><i class="csdot" style="background:#'+co+'"></i><button class="btn csname '+(CS.selected===c.id?'on':'')+'" data-cs="select" data-id="'+E(c.id)+'">'+E(c.name)+'・'+m.difficulty+'</button><button class="btn" data-cs="delete" data-id="'+E(c.id)+'">削除</button></div>'}
- return '<div class="cspanel" id="cspanel"><b>スキーコース建設</b><div class="seg"><button class="btn '+(CS.mode==='free'?'on':'')+'" data-cs="mode" data-v="free">自由描画</button><button class="btn '+(CS.mode==='ends'?'on':'')+'" data-cs="mode" data-v="ends">始点・終点指定</button></div><p class="emn">'+(CS.mode==='free'?'マップ上を1本指でなぞってコースを描きます。':'始点をタップし、続けて終点をタップします。')+' 既存コースの中心線から18m以内に始点・終点を置くと接続候補を黄色で表示し、自動接続します。途中に接続する場合は既存コースを分割します。</p><label class="emr"><span>コース幅 <b id="cs-width-label">'+Math.round(w)+' m</b></span><input id="cs-width" type="range" min="10" max="100" step="5" value="'+Math.min(100,Math.max(10,w))+'"></label><div class="seg"><button class="btn" data-cs="cancel">描画キャンセル</button></div><div><b style="font-size:12px">作成済みコース ('+list.length+')</b><div class="cslist">'+(rows||'<p class="emn">まだコースはありません。</p>')+'</div></div><p class="emn">完成したコースは幅のある帯として表示します。難易度は地形の傾斜から自動判定します。</p><button class="btn" data-cs="close">コース建設を終了</button></div>';
-}
-function courseRefreshPanel(){const el=document.getElementById('cspanel');if(!el)return;const fresh=document.createElement('div');fresh.innerHTML=coursePanel();el.replaceWith(fresh.firstElementChild)}
-function courseDown(e,P){
- if(P.size!==1||(e.button!==undefined&&e.button!==0))return;const p=mvPick(e.clientX,e.clientY);if(!p)return;
- CS.pointerId=e.pointerId;CS.down=[p.x,p.z];CS.downXY=[e.clientX,e.clientY];courseSnapPreview(p);if(CS.mode==='free'){CS.points=[[p.x,p.z]];courseLinePreview()}
-}
-function courseCancelGesture(pointerId){
- if(pointerId!==undefined&&CS.pointerId!==pointerId)return;
- CS.pointerId=null;CS.down=null;CS.downXY=null;CS.points=[];courseRemovePreview();mvDraw();
-}
-function courseMove(e,P){
- if(CS.pointerId!==e.pointerId||P.size!==1)return false;const p=mvPick(e.clientX,e.clientY);if(!p)return true;courseSnapPreview(p);
- if(CS.mode==='free'&&CS.points.length){const last=CS.points[CS.points.length-1];if(Math.hypot(p.x-last[0],p.z-last[1])>=Math.max(7,MV.t.cs*.8)){CS.points.push([p.x,p.z]);courseLinePreview()}}return true;
-}
-function courseUp(e,P){
- if(CS.pointerId!==e.pointerId)return;const p=mvPick(e.clientX,e.clientY);CS.pointerId=null;
- if(CS.mode==='free'){if(p){const last=CS.points[CS.points.length-1];if(!last||Math.hypot(p.x-last[0],p.z-last[1])>2)CS.points.push([p.x,p.z])}if(CS.points.length>=2)courseFinish(CS.points);else{courseRemovePreview();CS.points=[];toast('コースを描けませんでした。もう一度なぞってください')}}
- else{const moved=CS.downXY&&Math.hypot(e.clientX-CS.downXY[0],e.clientY-CS.downXY[1])>12;if(!moved&&p){if(!CS.endpointFirst){CS.endpointFirst=[p.x,p.z];toast('始点を設定しました。終点をタップしてください')}else courseFinish([CS.endpointFirst,[p.x,p.z]])}}
- CS.down=null;CS.downXY=null;mvDraw();
-}
-document.addEventListener('click',e=>{
- const b=e.target.closest('[data-cs]');if(!b||!CS.on)return;const a=b.dataset.cs,id=b.dataset.id,v=b.dataset.v,list=courseData();
- if(a==='mode'){CS.mode=v;CS.points=[];CS.endpointFirst=null;courseRemovePreview();courseRefreshPanel()}
- else if(a==='cancel'){CS.points=[];CS.endpointFirst=null;CS.pointerId=null;courseRemovePreview();toast('描画をキャンセルしました');courseRefreshPanel()}
- else if(a==='close')courseToggle();
- else if(a==='select'){CS.selected=id;const c=list.find(x=>x.id===id);if(c)CS.width=c.width;courseRefreshPanel()}
- else if(a==='delete'){
-   const i=list.findIndex(x=>x.id===id);
-   if(i>=0&&confirm('このコースを削除しますか？')){
-    const before=JSON.stringify(list),previousSelected=CS.selected;
-    list.splice(i,1);normalizeCourseNodes(list);
-    if(!validCourseList(list)||!saveGame(true)){
-     list.splice(0,list.length,...JSON.parse(before));CS.selected=previousSelected;
-     toast('接続データまたは保存に問題があるため削除を取り消しました');
-    }else{
-     if(CS.selected===id)CS.selected=null;
-     mvCourseRefresh();courseRefreshPanel();
-     toast('コースを削除しました。接続関係も更新しました');
-    }
-   }
-  }
-});
-function courseRememberWidth(){const c=courseData().find(x=>x.id===CS.selected);CS.widthOriginal=c?c.width:CS.width}
-document.addEventListener('pointerdown',e=>{if(e.target&&e.target.id==='cs-width'&&CS.on)courseRememberWidth()});
-document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='cs-width'&&CS.on)courseRememberWidth()});
-document.addEventListener('change',e=>{
- if(e.target.id==='cs-width'&&CS.on){
-  const c=courseData().find(x=>x.id===CS.selected);
-  if(!saveGame(true)){
-   if(c)c.width=CS.widthOriginal;
-   CS.width=c?c.width:CS.widthOriginal;e.target.value=CS.width;
-   const m=document.getElementById('cs-width-label');if(m)m.textContent=CS.width+' m';
-   mvCourseRefresh();toast('保存に失敗したため幅の変更を元に戻しました');
-  }else CS.widthOriginal=CS.width;
+ const list=ski().courses,c=cSel(),draw=CS.mode==='draw',sp=c&&CS.selPt>=0?c.pts[CS.selPt]:null;
+ let h='<div class="cspanel" id="cspanel"><div class="cshd"><b>スキーコース建設</b><button class="btn" data-cs="close">終了</button></div>';
+ h+='<div class="seg"><button class="btn '+(draw?'on':'')+'" data-cs="mode" data-v="draw">＋ 新規作成</button><button class="btn '+(!draw?'on':'')+'" data-cs="mode" data-v="edit">✎ 編集</button></div>';
+ h+='<div class="seg"><button class="btn" data-cs="undo" '+(CS.hist.length||CS.draft?'':'disabled')+'>↶ 元に戻す</button><button class="btn" data-cs="redo" '+(CS.redo.length?'':'disabled')+'>↷ やり直し</button>'+(draw?'':'<button class="btn '+(CS.showEdit?'on':'')+'" data-cs="view">'+(CS.showEdit?'編集表示 ON':'通常表示')+'</button>')+'</div>';
+ if(draw){
+  h+='<p class="emn">'+(CS.draft?'配置済み '+CS.draft.pts.length+' 地点。タップで制御点を追加し、「完成」で確定します。点はドラッグで動かせます。':'マップをタップして始点を置きます。続けて曲がる場所に制御点、最後に終点を置くと滑らかな曲線で結ばれます。')+'既存コースの線の近くに始点を置くと分岐、途中の地点を置くと合流(自動完成)になります。</p>';
+  h+=cSlider('cs-w','コース幅(基本)',CS.draft?CS.draft.w:CS.width);
+  h+='<div class="seg"><button class="btn" data-cs="dback" '+(CS.draft?'':'disabled')+'>1点戻す</button><button class="btn p" data-cs="finish" '+(CS.draft&&CS.draft.pts.length>=2?'':'disabled')+'>完成</button><button class="btn" data-cs="dcancel" '+(CS.draft?'':'disabled')+'>破棄</button></div>';
+ }else{
+  h+='<div><b style="font-size:12px">コース一覧 ('+list.length+'/'+CMAX+')</b><div class="cslist">'+(list.map(cRow).join('')||'<p class="emn">コースがありません。「新規作成」で作れます。</p>')+'</div></div>';
+  if(c){const st=CC.get(c.id)&&CC.get(c.id).st;
+   h+='<div class="csgrp"><b style="font-size:12px">'+E(c.name)+'</b>'+(st?'<p class="emn">全長 '+Math.round(st.len)+'m・標高差 '+Math.round(st.drop)+'m・平均 '+st.avg.toFixed(1)+'°・最大 '+st.max.toFixed(0)+'°・'+st.diff+'</p>':'')+
+   cSlider('cs-w','基本幅',c.w)+'<div class="seg"><button class="btn '+(CS.tool==='move'?'on':'')+'" data-cs="tool" data-v="move">選択・移動</button><button class="btn '+(CS.tool==='add'?'on':'')+'" data-cs="tool" data-v="add">地点を追加</button><button class="btn" data-cs="rename">名前変更</button></div>';
+   if(sp){h+='<div class="csgrp"><b style="font-size:12px">地点 '+(CS.selPt+1)+' / '+c.pts.length+'</b>'+cSlider('cs-pw','この地点の幅',sp.w==null?c.w:sp.w)+'<div class="seg"><button class="btn" data-cs="pwreset" '+(sp.w==null?'disabled':'')+'>幅を基本に戻す</button><button class="btn" data-cs="hauto" '+(sp.hi||sp.ho?'':'disabled')+'>ハンドル自動</button><button class="btn" data-cs="ptdel">地点を削除</button></div></div>'}
+   else h+='<p class="emn">'+(CS.tool==='add'?'コースの線をタップして地点を追加します。':'制御点をタップするとハンドルと幅設定が出ます。線をタップで別コースを選択。')+'</p>';
+   h+='</div>'}
  }
+ h+='<p class="emn">幅は実寸(1マス=10m換算)で、山の縮尺に合わせて保持されます。地形造成後もコースは保持され、新しい地形に合わせて再生成されます。</p></div>';
+ return h}
+function courseRefreshPanel(){const el=document.getElementById('cspanel');if(!el)return;const sc=el.scrollTop,f=document.createElement('div');f.innerHTML=coursePanel();el.replaceWith(f.firstElementChild);const n=document.getElementById('cspanel');if(n)n.scrollTop=sc}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-cs]');if(!b||!CS.on||b.disabled)return;const a=b.dataset.cs,id=b.dataset.id,v=b.dataset.v,c=cSel();
+ if(a==='close')courseToggle();
+ else if(a==='mode'){if(CS.draft&&v!=='draw'){toast('作成中です。「完成」または「破棄」してください');return}CS.mode=v;CS.selPt=-1;courseGizmos();courseRefreshPanel()}
+ else if(a==='view'){CS.showEdit=!CS.showEdit;courseGizmos();courseRefreshPanel()}
+ else if(a==='undo')cUndo();else if(a==='redo')cRedo();
+ else if(a==='dback')cDraftBack();else if(a==='dcancel')cCancelDraft();else if(a==='finish')cFinish();
+ else if(a==='select'){CS.sel=id;CS.selPt=-1;courseGizmos();courseRefreshPanel()}
+ else if(a==='tool'){CS.tool=v;courseRefreshPanel()}
+ else if(a==='delete'){const t=cFind(id);if(t&&confirm('「'+t.name+'」を削除しますか？(元の地形は変わりません。「元に戻す」で復元できます)')){const bf=JSON.stringify(ski().courses);cDelCourse(id);cCommit(bf);mvCourseRefresh();courseRefreshPanel();toast('コースを削除しました')}}
+ else if(a==='rename'&&c){const nm=prompt('コース名',c.name);if(nm&&nm.trim()){const bf=JSON.stringify(ski().courses);c.name=nm.trim().slice(0,30);cCommit(bf);courseRefreshPanel()}}
+ else if(a==='ptdel'&&c&&CS.selPt>=0){const bf=JSON.stringify(ski().courses);if(cDelPt(c,CS.selPt)){CS.selPt=-1;cCommit(bf);mvCourseRefresh();courseRefreshPanel()}}
+ else if(a==='pwreset'&&c&&CS.selPt>=0){const bf=JSON.stringify(ski().courses);c.pts[CS.selPt].w=null;cCommit(bf);courseUpdate([c.id]);courseRefreshPanel()}
+ else if(a==='hauto'&&c&&CS.selPt>=0){const bf=JSON.stringify(ski().courses),p=c.pts[CS.selPt];p.hi=null;p.ho=null;cCommit(bf);courseUpdate([c.id]);courseRefreshPanel()}
 });
 document.addEventListener('input',e=>{
- if(e.target.id==='cs-width'&&CS.on){
-  CS.width=Math.max(10,Math.min(100,+e.target.value));
-  const c=courseData().find(x=>x.id===CS.selected);if(c)c.width=CS.width;
-  e.target.value=CS.width;
-  const m=document.getElementById('cs-width-label');if(m)m.textContent=CS.width+' m';
-  if(c)mvCourseRefresh();
- }
-});
+ const id=e.target.id;if(!CS.on||(id!=='cs-w'&&id!=='cs-pw'))return;const v=+e.target.value,c=cSel();
+ if(id==='cs-w'){
+  if(CS.mode==='draw'){CS.width=v;if(CS.draft){CS.draft.w=v;courseUpdate(['__draft'])}}
+  else if(c){if(CS.sb==null)CS.sb=JSON.stringify(ski().courses);c.w=v;courseUpdate([c.id])}}
+ else if(c&&CS.selPt>=0){if(CS.sb==null)CS.sb=JSON.stringify(ski().courses);c.pts[CS.selPt].w=v;courseUpdate([c.id])}
+ const l=document.getElementById(id+'-l');if(l)l.textContent=v+' m'});
+document.addEventListener('change',e=>{
+ const id=e.target.id;if(!CS.on||(id!=='cs-w'&&id!=='cs-pw'))return;
+ if(CS.sb!=null){const b=CS.sb;CS.sb=null;if(!cCommit(b))mvCourseRefresh()}courseRefreshPanel()});
 /* ===== v0.4.0 地形編集・造成工事システム ===== */
 const ED_MAX=800,ED_MIN_E=400,ED_MAX_E=3400,ED_TALUS=1.5;
 function edEnc(dl){const n=dl.length,u=new Int16Array(n);let any=false;for(let i=0;i<n;i++){const v=Math.max(-ED_MAX*10,Math.min(ED_MAX*10,Math.round(dl[i]*10)));u[i]=v;if(v)any=true}if(!any)return '';const b=new Uint8Array(u.buffer);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)}
@@ -1038,7 +1180,7 @@ function tApplyPatch(t,p,fwd){
 function tRay(t,o,v,maxT,st){const S=t.size/2;let prev=0;for(let s=0;s<maxT;s+=st){const x=o.x+v.x*s,z=o.z+v.z*s,y=o.y+v.y*s;if(Math.abs(x)>S||Math.abs(z)>S){if(y<-40)break;prev=s;continue}
   if(y<=yOf(t,tSample(t,x,z))){let a=prev,b=s;for(let n=0;n<10;n++){const m=(a+b)/2;if(o.y+v.y*m<=yOf(t,tSample(t,o.x+v.x*m,o.z+v.z*m)))b=m;else a=m}const f=(a+b)/2;return{x:o.x+v.x*f,z:o.z+v.z*f}}prev=s}return null}
 
-const CS={on:false,mode:'free',width:40,points:[],pointerId:null,down:null,downXY:null,selected:null,preview:null,endpointFirst:null,seq:0};
+const CS={on:false,mode:'edit',tool:'move',showEdit:true,width:CW.def,draft:null,sel:null,selPt:-1,drag:null,tap:null,snap:null,pointerId:null,hist:[],redo:[],sb:null};
  const EM={on:false,tool:'dig',rc:{dig:0xff6a3d,raise:0x3da5ff,smooth:0x4cd18a,flat:0xffd23d,slope:0xb06cff,clear:0x888888,sel:0x37d4ff},copt:'rock',ref:null,mode:'brush',rtool:'rect',rsub:false,op:'dig',rvs:{dig:20,fill:20,flat:0,slope:15,clear:1},rf:4,flatAuto:true,sel:null,bd:null,selN:0,selBB:null,drag:null,pvOn:false,sc:null,size:40,str:5,stack:[],redo:[],stroking:false,last:null,pick:null,pb:null,cols:null,ring:null};
 function emReset(){EM.sel=null;EM.bd=null;EM.selN=0;EM.selBB=null;EM.drag=null;EM.pvOn=false;EM.on=false;EM.stack=[];EM.redo=[];EM.pb=null;EM.stroking=false;EM.last=null;EM.pick=null}
 function emGfx(){if(EM.cols)return;EM.cols=[new THREE.Color(0xff6a3d),new THREE.Color(0x3da5ff)];EM.sc={sel:new THREE.Color(0x37d4ff),bd:new THREE.Color(0xffffff),add:new THREE.Color(0xb6ff3d),sub:new THREE.Color(0xff4d4d)};const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(49*3),3));EM.ring=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xff6a3d,depthTest:false,transparent:true}));EM.ring.frustumCulled=false;EM.ring.renderOrder=10;EM.ring.visible=false;MV.sc.add(EM.ring)}
@@ -1431,7 +1573,7 @@ function mountMap(){
  const box=$('#mapbox');if(!box){MV.box=null;return} box.innerHTML='';
  if(!mvInit()){MV.box=null;box.innerHTML=`<div class="mfb"><b style="color:var(--tx)">3Dマップを表示できません</b><span>${E(MV.err||'WebGL非対応')}</span></div>`;return}
  try{
-  const t=getTerrain(G);if(MV.t!==t)mvBuild(t); mvColor(G.wx?G.wx.depth:0);
+  const t=getTerrain(G);if(MV.t!==t)mvBuild(t);courseSync(); mvColor(G.wx?G.wx.depth:0);
   box.appendChild(MV.cv);box.insertAdjacentHTML('beforeend',hud());if(CS.on){box.insertAdjacentHTML('beforeend',coursePanel());courseRefreshPanel()}if(EM.on){box.insertAdjacentHTML('beforeend',emPanel());emRefresh()}
   MV.box=box;mvTheme();mvResize();if(!MV.fit){MV.fit=1;mvFit()}
   if(window.ResizeObserver){if(MV.ro)MV.ro.disconnect();MV.ro=new ResizeObserver(mvResize);MV.ro.observe(box)} mvDraw();
@@ -1462,11 +1604,11 @@ document.addEventListener("click",ev=>{
   case"diff":N.diff=v;rNew();break;
   case"rival":N.rival=v==="1";rNew();break;
   case"start":{const nm=N.name.trim();if(!nm){chkName();return}
-   G={ver:4,name:nm,region:N.region,mountain:N.mt,diff:N.diff,rival:N.rival,funds:DIFF[N.diff].funds,date:"2026-11-01",day:1,phase:"開業準備中",reputation:50};G.wx=initWx(G);G.map=initMap(G);G.map.courses=[];
-   saveGame(true);enterGame();toast("開発を開始しました");break}
-  case"cont":{const r=loadGame();if(r.err){$("#tn").textContent=r.err;toast(r.err);break}G=r.data;enterGame();toast(r.note||"ロードしました");break}
+   G={ver:4,name:nm,region:N.region,mountain:N.mt,diff:N.diff,rival:N.rival,funds:DIFF[N.diff].funds,date:"2026-11-01",day:1,phase:"開業準備中",reputation:50};G.wx=initWx(G);G.map=initMap(G);G.map.ski={v:1,n:0,courses:[]};
+   courseSessionReset();saveGame(true);enterGame();toast("開発を開始しました");break}
+  case"cont":{const r=loadGame();if(r.err){$("#tn").textContent=r.err;toast(r.err);break}G=r.data;courseSessionReset();enterGame();toast(r.note||"ロードしました");break}
   case"set":rSet();break;
-  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.5.3 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
+  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.6.0 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
   case"close":$("#modal").hidden=true;break;
   case"th":ST.theme=v;applyTheme();saveST();rSet();break;
   case"sfx":ST.sfx=v==="1";saveST();rSet();break;
@@ -1474,7 +1616,7 @@ document.addEventListener("click",ev=>{
   case"next":{if(!$("#modal").hidden)break;advanceDay(G);saveGame(true);upd();rReport();break}
   case"save":saveGame();break;
   case"rpt":rReport();break;
-  case"title":saveGame(true);G=null;refreshTitle();show("title");break;
+  case"title":saveGame(true);G=null;courseSessionReset();refreshTitle();show("title");break;
  }
 });
 document.addEventListener("input",e=>{if(e.target.id==="vol"){ST.vol=+e.target.value;$("#vl").textContent=ST.vol;saveST()}});
