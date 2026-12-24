@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SNOWSCAPE v0.7.0 Alpha</title>
+<title>SNOWSCAPE v0.7.1 Alpha</title>
 <style>
 html,body{touch-action:manipulation}
 :root{--bg:#F3F7FA;--card:#FFFFFF;--main:#287CA8;--acc:#79C8E8;--tx:#183247;--sub:#718494;--bd:#DCE6ED;--on:#FFFFFF;--r:14px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -147,7 +147,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0 0}dt{co
   <polygon points="0,300 0,270 200,230 420,265 620,235 800,270 800,300" fill="#fff"/>
  </svg>
  <div class="tc">
-  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.7.0 Alpha</p>
+  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.7.1 Alpha</p>
   <div class="tm">
    <button class="btn p" data-a="new">NEW GAME</button>
    <button class="btn" id="bc" data-a="cont">CONTINUE</button>
@@ -648,7 +648,7 @@ function mvColor(depth,rb){
   let f=Math.max(0,Math.min(1,(hn-hs)/.18));if(ty===3)f*=.5;if(VIS.S)f*=1-.5*visSm(.35,.8,t.cellSlope[Math.min(j,N-1)*N+Math.min(i,N-1)]);if(cw)f*=1-.5*wv;if(depth<10)f=0;c.lerp(w,f);if(t.pd&&EM.cols){const pv=t.pd[k];if(pv>.5||pv<-.5)c.lerp(EM.cols[pv>0?1:0],Math.min(.65,Math.abs(pv)/25))}if(EM.sc&&EM.on&&EM.mode==='region'){const dg=EM.drag;if(dg&&dg.k==='rect'&&i>=dg.i0&&i<=dg.i1&&j>=dg.j0&&j<=dg.j1)c.lerp(dg.add?EM.sc.add:EM.sc.sub,.45);else if(EM.sel&&EM.sel[k]){const bd=EM.bd&&EM.bd[k];c.lerp(bd?EM.sc.bd:EM.sc.sel,bd?.8:.38)}}const v=.93+.14*h01(k);col.setXYZ(k,c.r*v,c.g*v,c.b*v)}
  col.needsUpdate=true}
 function mvCam(){const c=MV.cam,t=MV.t,cp=Math.cos(MV.pitch),gy=t?yOf(t,tSample(t,MV.tx,MV.tz)):30,w=Math.max(0,Math.min(1,(700-MV.d)/600)),ly=(t?(t.emax-t.base)*YS*.22:30)*(1-w)+gy*w,cx=MV.tx+MV.d*cp*Math.sin(MV.yaw),cz=MV.tz+MV.d*cp*Math.cos(MV.yaw);let cy=ly+MV.d*Math.sin(MV.pitch);if(t)cy=Math.max(cy,yOf(t,tSample(t,cx,cz))+6);c.position.set(cx,cy,cz);c.lookAt(MV.tx,ly,MV.tz)}
-function mvDraw(){if(MV.q||!MV.ok||!MV.box||!MV.box.isConnected||MV.box.offsetParent===null)return;MV.q=requestAnimationFrame(()=>{MV.q=0;try{mvCam();courseGizmoSync();liftFrame();MV.r.render(MV.sc,MV.cam)}catch(e){console.error(e)}})}
+function mvDraw(){if(MV.q||!MV.ok||!MV.box||!MV.box.isConnected||MV.box.offsetParent===null)return;MV.q=requestAnimationFrame(ts=>{MV.q=0;try{mvCam();courseGizmoSync();liftAnimate(ts);liftFrame();MV.r.render(MV.sc,MV.cam);if(liftAnimActive())mvDraw()}catch(e){console.error(e)}})}
 function mvZoom(f){MV.d=Math.max(55,Math.min(5600,MV.d*f));mvDraw()}
 function mvPan(dx,dy){const k=MV.d*.73/Math.max(300,MV.cv.clientHeight),s=Math.sin(MV.yaw),c=Math.cos(MV.yaw),lim=(MV.t?MV.t.size:240)*.45;MV.tx=Math.max(-lim,Math.min(lim,MV.tx-c*dx*k-s*dy*k*1.26));MV.tz=Math.max(-lim,Math.min(lim,MV.tz+s*dx*k-c*dy*k*1.26));mvDraw()}
 function mvFit(){const a=MV.cam?MV.cam.aspect:1.5,T=MV.t,hr=T?(T.emax-T.base)*YS/T.size:.19,z=(T?T.size:640)/640*900*(1+1.2*hr)/1.23;MV.d=Math.min(5600,z*Math.max(1,1.3/a))}
@@ -1551,7 +1551,7 @@ const LIFT_TYPES={
 };
 const LS={on:false,step:'',draft:null,nsel:'top',sel:null,drag:null,tap:null,pointerId:null,hist:[],redo:[],plan:null,bench:[],raf:0,p0:null};
 const LC=new Map();
-const LM={g:null,hid:new Map()};
+const LM={g:null,hid:new Map(),run:new Map(),pose:{x:0,y:0,z:0,yaw:0},last:0};
 const lq=v=>Math.round(v*100)/100;
 function lift(){if(!G.map.lift||!Array.isArray(G.map.lift.lifts))G.map.lift={v:1,n:0,lifts:[]};return G.map.lift}
 function lAll(){return lift().lifts.concat(LS.bench)}
@@ -1734,6 +1734,29 @@ function lChairList(P){
  for(let i=0;i<n;i++){const a=lLoopAt(P,i*step),w=lWorld(P,a.s,a.lat),wx=a.hs*P.ux+a.hl*P.nx,wz=a.hs*P.uz+a.hl*P.nz;out.push({x:w[0],z:w[1],y:a.y,yaw:Math.atan2(wx,wz)})}
  return out}
 
+/* ---------- 搬器の循環(v0.7.1): 閉じたロープ上の距離 q を、時間に比例して進める ----------
+   リフトごとの進行状態 st.s(m)は LM.run に id で保持する(再計算・再描画で作り直しても引き継ぐ。保存データには入れない)。
+   搬器 i の位置は q_i=(i×間隔+st.s) mod 全長。間隔は全長/台数で常に一定(15m以上)。 */
+function lTab(P,t){/* 閉じたロープの「折れ点」の表。上り線・下り線はロープの折れ線の頂点(5m刻み+支柱位置)、折り返しは円弧を32分割。
+   各区間で位置は距離に対して厳密に直線なので、補間してもロープからずれない。最後の点=最初の点(周回)。再計算ごとに1回だけ作る */
+ const R=P.T.gauge/2,n=P.rs.length,Lr=P.rc[n-1],pr=Math.PI*R,loop=2*Lr+2*pr,NA=32,raw=[];
+ for(let i=0;i<n;i++)raw.push(P.rc[i]);for(let k=1;k<NA;k++)raw.push(Lr+pr*k/NA);
+ for(let i=n-1;i>=0;i--)raw.push(Lr+pr+(Lr-P.rc[i]));for(let k=1;k<NA;k++)raw.push(2*Lr+pr+pr*k/NA);raw.push(loop);
+ const qs=[];for(const q of raw)if(!qs.length||q-qs[qs.length-1]>1e-9)qs.push(q);
+ const M=qs.length-1,Q=new Float64Array(qs),X=new Float32Array(M+1),Y=new Float32Array(M+1),Z=new Float32Array(M+1),W=new Float32Array(M+1);
+ for(let j=0;j<=M;j++){const a=lLoopAt(P,j===M?0:qs[j]),w=lWorld(P,a.s,a.lat);X[j]=w[0];Z[j]=w[1];Y[j]=yOf(t,a.y);W[j]=Math.atan2(a.hs*P.ux+a.hl*P.nx,a.hs*P.uz+a.hl*P.nz)}
+ return{M,loop,Q,X,Y,Z,W}}
+function lPose(tb,q,o){/* 距離 q の位置と向き(ヨー)を o に書く。新しいオブジェクトは作らない */
+ const Q=tb.Q;let lo=0;
+ if(q>=Q[tb.M])lo=tb.M-1;else if(q>Q[0]){let hi=tb.M;while(hi-lo>1){const m=(lo+hi)>>1;if(Q[m]<=q)lo=m;else hi=m}}
+ const dq=Q[lo+1]-Q[lo];let u=dq>0?(q-Q[lo])/dq:0;if(u<0)u=0;else if(u>1)u=1;
+ o.x=tb.X[lo]+(tb.X[lo+1]-tb.X[lo])*u;o.y=tb.Y[lo]+(tb.Y[lo+1]-tb.Y[lo])*u;o.z=tb.Z[lo]+(tb.Z[lo+1]-tb.Z[lo])*u;
+ let d=tb.W[lo+1]-tb.W[lo];if(d>Math.PI)d-=2*Math.PI;else if(d<-Math.PI)d+=2*Math.PI;o.yaw=tb.W[lo]+d*u}
+function lRunState(id,loop){/* 経路の全長が変わった(再計算)ときは、一周の中の位置(割合)を保つ */
+ let st=LM.run.get(id);if(!st){st={s:0,loop};LM.run.set(id,st)}
+ else if(st.loop!==loop){if(st.loop>0&&Number.isFinite(st.s))st.s=st.s/st.loop*loop;st.loop=loop}
+ if(!Number.isFinite(st.s)||st.s<0||st.s>=loop)st.s=0;return st}
+
 /* ---------- ジオメトリ生成(メートル指定。横は/10、高さは×YS=0.15で地形と同じ縮尺にする) ---------- */
 const lcol=h=>[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255];
 function lgFace(B,pts,ref,col){
@@ -1839,13 +1862,20 @@ function liftBuildEntry(lf,draft){
   for(const[arr,m,far]of[[rp,rope,false],[cp,routeM,true]]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(arr),3));
    const ln=new THREE.LineSegments(g,m);let cx=0,cy=0,cz=0,n=arr.length/3;for(let i=0;i<arr.length;i+=3){cx+=arr[i];cy+=arr[i+1];cz+=arr[i+2]}cx/=n;cy/=n;cz/=n;let r=0;for(let i=0;i<arr.length;i+=3)r=Math.max(r,Math.hypot(arr[i]-cx,arr[i+1]-cy,arr[i+2]-cz));
    ln.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(cx,cy,cz),r+.5);e.grp.add(ln);e.chunks.push({o:ln,kind:far?'route':'rope',x:cx,y:cy,z:cz,r:r+.5,thr:far?LIFT_LOD.tower:0,far,vis:!far,lod:far});if(far)ln.visible=false}}
- /* 搬器: 経路上の距離で位置を持つ(将来の運行は位相を進めるだけ)。約400mごとの塊に分けて300ユニット以内だけ描く */
- const list=lChairList(P);
- if(list.length){const per=Math.max(4,Math.round(400/(list.length?(2*P.rc[P.rc.length-1]+2*Math.PI*R)/list.length:15)));
-  for(let c0=0;c0<list.length;c0+=per){const grp=list.slice(c0,c0+per);let cx=0,cz=0,cy=0;for(const c of grp){cx+=c.x;cz+=c.z;cy+=yo(c.y)}cx/=grp.length;cz/=grp.length;cy/=grp.length;
-   let rad=0;for(const c of grp)rad=Math.max(rad,Math.hypot(c.x-cx,c.z-cz,yo(c.y)-cy));rad+=T.ch.hang*YS+1;
-   const im=new THREE.InstancedMesh(lgGeo(G_.src.chair),mat,grp.length);grp.forEach((c,i)=>lgM(im.instanceMatrix.array,i*16,c.x-cx,yo(c.y)-cy,c.z-cz,c.yaw,0,1,1,1));im.instanceMatrix.needsUpdate=true;
-   lChunk(e,im,'chair',cx,cy,cz,rad,LIFT_LOD.chair,false)}}
+  /* 搬器: 閉じたロープを約400mの「窓」に区切り、窓ごとに1つのInstancedMeshを持つ(境界球は窓の経路から求めた固定値なので、通常の視錐台カリングが効く)。
+    搬器は毎フレーム現在の距離 q の窓へ割り当て直し、既存の行列配列を上書きするだけ(オブジェクトは増やさない)。 */
+ const loopLen=2*P.rc[P.rc.length-1]+2*Math.PI*R,nCh=P.chairs;
+ if(nCh>0&&loopLen>0){
+  const tab=lTab(P,t),step=loopLen/nCh,nw=Math.max(1,Math.ceil(loopLen/400)),wd=loopLen/nw,cap=Math.ceil(wd/step)+2,wins=[];
+  const pp=[],po0={x:0,y:0,z:0,yaw:0};
+  for(let w=0;w<nw;w++){const q0=w*wd,q1=(w+1)*wd;pp.length=0;lPose(tab,q0,po0);pp.push([po0.x,po0.y,po0.z]);lPose(tab,Math.min(q1,tab.loop-1e-9),po0);pp.push([po0.x,po0.y,po0.z]);
+   for(let j=0;j<=tab.M;j++)if(tab.Q[j]>q0&&tab.Q[j]<q1)pp.push([tab.X[j],tab.Y[j],tab.Z[j]]);
+   const mn=[1e18,1e18,1e18],mx=[-1e18,-1e18,-1e18];for(const v of pp)for(let k=0;k<3;k++){if(v[k]<mn[k])mn[k]=v[k];if(v[k]>mx[k])mx[k]=v[k]}
+   const cx=(mn[0]+mx[0])/2,cy=(mn[1]+mx[1])/2,cz=(mn[2]+mx[2])/2;let rad=0;for(const v of pp)rad=Math.max(rad,Math.hypot(v[0]-cx,v[1]-cy,v[2]-cz));rad+=T.ch.hang*YS+1;
+   const im=new THREE.InstancedMesh(lgGeo(G_.src.chair),mat,cap);im.count=0;
+   if(im.instanceMatrix.setUsage&&THREE.DynamicDrawUsage)im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+   const k=lChunk(e,im,'chair',cx,cy,cz,rad,LIFT_LOD.chair,false);k.cap=cap;k.n=0;wins.push(k)}
+  e.anim={tab,n:nCh,step,loop:loopLen,wd,nw,wins,st:lRunState(id,loopLen),speed:T.speed};lAnimEntry(e)}
  return e}
 function dropEntry(id){const e=LC.get(id);if(!e)return;if(MV.liftGrp)MV.liftGrp.remove(e.grp);
  for(const k of e.chunks){const o=k.o;if(o.geometry)o.geometry.dispose();if(o.isInstancedMesh&&o.dispose)o.dispose()}LC.delete(id)}
@@ -1855,12 +1885,27 @@ function mvLiftRefresh(){
  if(!MV.sc||!MV.t||!G)return;const t0=performance.now();liftClearAll();MV.liftGrp=new THREE.Group();MV.sc.add(MV.liftGrp);MV.lSrc=lift();MV.lT=MV.t;
  for(const lf of lAll())liftBuildEntry(lf,false);
  if(LS.on&&LS.draft&&LS.draft.bottom&&LS.draft.top)liftDraftBuild();
+ for(const id of[...LM.run.keys()])if(!LC.has(id))LM.run.delete(id);
  liftHideUpdate();liftGizmos();LM.lastMs=performance.now()-t0;mvDraw()}
 function liftSync(){if(G&&MV.sc&&MV.t&&(MV.lSrc!==lift()||MV.lT!==MV.t))mvLiftRefresh()}
 function liftSessionReset(){
  const p=document.getElementById('lfpanel');if(p)p.remove();
  LS.on=false;LS.step='';LS.draft=null;LS.sel=null;LS.drag=null;LS.tap=null;LS.pointerId=null;LS.hist=[];LS.redo=[];LS.plan=null;LS.bench=[];LS.p0=null;
- liftClearAll();LM.hid=new Map();if(MV.cv&&!CS.on)MV.cv.style.cursor='grab'}
+ liftClearAll();LM.hid=new Map();LM.run.clear();LM.last=0;if(MV.cv&&!CS.on)MV.cv.style.cursor='grab'}
+/* ---------- 搬器の循環(毎フレーム) ---------- */
+function lAnimEntry(e){/* 搬器の行列を現在の進行状態から書き直す(割り当てなし) */
+ const A=e.anim;if(!A)return;const tb=A.tab,po=LM.pose,wins=A.wins,loop=A.loop,s=A.st.s;
+ for(let w=0;w<wins.length;w++)wins[w].n=0;
+ for(let i=0;i<A.n;i++){let q=(i*A.step+s)%loop;if(q<0)q+=loop;let w=(q/A.wd)|0;if(w>=A.nw)w=A.nw-1;const k=wins[w];if(k.n>=k.cap)continue;
+  lPose(tb,q,po);lgM(k.o.instanceMatrix.array,k.n*16,po.x-k.x,po.y-k.y,po.z-k.z,po.yaw,0,1,1,1);k.n++}
+ for(let w=0;w<wins.length;w++){const k=wins[w];k.o.count=k.n;k.o.instanceMatrix.needsUpdate=true}}
+function liftAnimTick(dt){/* dt秒だけ全リフトを進める(時間ベース。フレームレートに依存しない) */
+ if(!(dt>0)||!Number.isFinite(dt))return;
+ for(const e of LC.values()){const A=e.anim;if(!A)continue;const st=A.st;st.s=(st.s+A.speed*dt)%A.loop;if(!Number.isFinite(st.s))st.s=0;lAnimEntry(e)}}
+function liftAnimate(ts){/* 描画フレームから呼ぶ。経過時間は rAF のタイムスタンプ差。タブ復帰などの長い空白は0.1秒に丸める */
+ const now=ts||performance.now();let dt=LM.last?(now-LM.last)/1000:0;LM.last=now;if(!(dt>0))dt=0;if(dt>.1)dt=.1;
+ if(LM.animOn!==false)liftAnimTick(dt)}
+function liftAnimActive(){if(LM.animOn===false||document.visibilityState==='hidden')return false;for(const e of LC.values())if(e.anim)return true;return false}
 function liftFrame(){
  if(!MV.cam||!LC.size&&!MV.lgz)return;const c=MV.cam.position,g=LM.g;
  if(g){const pr=MV.r&&MV.r.getPixelRatio?MV.r.getPixelRatio():1;for(const m of[g.ptB,g.ptT,g.ptW])m.size=14*pr}
@@ -2143,7 +2188,7 @@ document.addEventListener("click",ev=>{
    courseSessionReset();liftSessionReset();saveGame(true);enterGame();toast("開発を開始しました");break}
   case"cont":{const r=loadGame();if(r.err){$("#tn").textContent=r.err;toast(r.err);break}G=r.data;courseSessionReset();liftSessionReset();enterGame();toast(r.note||"ロードしました");break}
   case"set":rSet();break;
-  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.7.0 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
+  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.7.1 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
   case"close":$("#modal").hidden=true;break;
   case"th":ST.theme=v;applyTheme();saveST();rSet();break;
   case"sfx":ST.sfx=v==="1";saveST();rSet();break;
