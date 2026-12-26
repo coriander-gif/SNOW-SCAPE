@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SNOWSCAPE v0.7.1 Alpha</title>
+<title>SNOWSCAPE v0.7.2 Alpha</title>
 <style>
 html,body{touch-action:manipulation}
 :root{--bg:#F3F7FA;--card:#FFFFFF;--main:#287CA8;--acc:#79C8E8;--tx:#183247;--sub:#718494;--bd:#DCE6ED;--on:#FFFFFF;--r:14px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -147,7 +147,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0 0}dt{co
   <polygon points="0,300 0,270 200,230 420,265 620,235 800,270 800,300" fill="#fff"/>
  </svg>
  <div class="tc">
-  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.7.1 Alpha</p>
+  <h1>SNOWSCAPE</h1><p>ALPINE RESORT MANAGEMENT · v0.7.2 Alpha</p>
   <div class="tm">
    <button class="btn p" data-a="new">NEW GAME</button>
    <button class="btn" id="bc" data-a="cont">CONTINUE</button>
@@ -278,7 +278,7 @@ function rNew(){
 function chkName(){const ok=N.name.trim().length>0;$("#bs").disabled=!ok;const h=$("#nh");h.textContent=ok?"この名前で開発を始めます。":"スキー場名を入力してください(未入力ではゲームを開始できません)。";h.classList.toggle("err",!ok)}
 /* ---- daily processing ---- */
 const DAILY=[];
-function advanceDay(g){const d=new Date(g.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);g.date=d.toISOString().slice(0,10);g.day+=1;DAILY.forEach(f=>f(g))}
+function advanceDay(g){const b={date:g.date,day:g.day,funds:g.funds},wx=JSON.stringify(g.wx);try{const d=new Date(g.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);g.date=d.toISOString().slice(0,10);g.day+=1;DAILY.forEach(f=>f(g))}catch(e){Object.assign(g,b);g.wx=JSON.parse(wx);throw e}}
 /* ---- wx ---- */
 const CL={"北海道":[5,.55,120],"東北":[6,.5,110],"関東":[7,.3,60],"甲信越":[6,.5,130],"北陸":[7,.55,150],"東海":[7,.3,50],"近畿":[9,.35,50],"中国":[9,.3,40],"四国":[10,.15,15],"九州":[10.5,.12,10]};
 const WXN=["晴れ","曇り","雪","大雪","みぞれ","雨","吹雪"],CN=["EXCELLENT","GOOD","FAIR","POOR","CLOSED"];
@@ -1537,37 +1537,51 @@ function emRegionRefresh(){const q=s=>document.getElementById(s),R=EM.mode==='re
    - 地形の高さは tRend(地形メッシュと同じ三角形補間)を使う。tSample(双線形)は使わない(最大3m程度ずれるため)。
    - 路線上の地面は「X格子線・Z格子線・対角線との交点」で区切ると区間内で厳密に直線になる。最低地上高はこの区間ごとに閉じた式で求める。
    - たるみは描画と検査で同一の曲線 R(s)=弦-4f·u(1-u), f=L²/sagK(Lは支柱間の水平距離m)を使う。描画は折れ線(曲線より常に上側)。 */
-const LIFT_MAX=10,LIFT_LOD={chair:300,tower:1500,station:1500};
+const LIFT_MAX=30,LIFT_LOD={chair:300,tower:1500,station:1500};
+/* 種類ごとの設定はここに集約。寸法はm、速度はm/s、費用は円。len(駅の奥行)・gauge・rope等は描画用の値 */
+const lType=(o)=>({name:o.name,short:o.short,seats:o.seats,speed:o.speed,detach:!!o.ramp,ramp:o.ramp||0,ropeDia:.04,gauge:o.gauge,
+ st:{len:o.len,wid:o.wid,hgt:o.hgt,rope:o.rope,roof:.6},
+ tw:{minH:5,maxH:30,ropeMax:25,col:o.col,arm:o.gauge+.8,foot:o.col*4.5,footH:1.1,head:1.2},
+ ch:{w:o.w,d:o.d,hang:o.hang,spacing:o.spacing,cabin:!!o.cabin},
+ span:{max:o.span,min:10,approach:20,bridge:o.span,bridgeDepth:30,bridgeClr:60},
+ clr:{min:o.clr,target:o.clr+2,side:o.side,sagK:o.sagK},
+ lim:{lenMin:o.L[0],lenMax:o.L[1],riseMin:10,riseMax:o.rise,slopeWarn:25,slopeMax:30},
+ fp:{ok:2.5,max:5},cost:{base:o.base,unit:o.unit,maint:o.maint}});
 const LIFT_TYPES={
- fixed4:{name:'4人乗り固定循環式チェアリフト',seats:4,speed:2.3,gauge:5,ropeDia:.04,
-  st:{len:14,wid:9.5,hgt:7,rope:4.5,roof:.6},
-  tw:{minH:5,maxH:30,ropeMax:25,col:.6,arm:5.8,foot:2.8,footH:1.1,head:1.2},
-  ch:{w:2.4,d:.7,hang:4,spacing:15},
-  span:{max:80,min:10,approach:20,bridge:200,bridgeDepth:30,bridgeClr:60},
-  clr:{min:7,target:9,side:3.7,sagK:4300},
-  lim:{lenMin:100,lenMax:2000,riseMin:10,riseMax:600,slopeWarn:25,slopeMax:30},
-  fp:{ok:2.5,max:5},
-  cost:{base:40e6,perM:8e4}}
+ pair:lType({name:'ペアリフト',short:'ペアリフト',seats:2,speed:1.8,spacing:15,L:[100,1500],rise:400,span:60,w:1.3,d:.7,wid:12,hgt:6,len:10,gauge:4,rope:4.5,hang:4,col:.5,clr:7,side:2.7,sagK:4300,base:1e7,unit:2e7,maint:5e4}),
+ quad:lType({name:'通常型4人乗りリフト',short:'クワッドリフト',seats:4,speed:2.3,spacing:15,L:[100,2000],rise:600,span:80,w:2.4,d:.7,wid:14,hgt:7,len:12,gauge:5,rope:4.5,hang:4,col:.6,clr:7,side:3.7,sagK:4300,base:2e7,unit:4e7,maint:1e5}),
+ hsquad:lType({name:'高速4人乗りリフト',short:'高速クワッド',seats:4,speed:5,spacing:15,ramp:25,L:[300,3500],rise:800,span:120,w:2.4,d:.8,wid:22,hgt:9,len:18,gauge:5,rope:4.8,hang:4.2,col:.8,clr:7,side:3.7,sagK:8000,base:5e7,unit:6e7,maint:2e5}),
+ gondola:lType({name:'ゴンドラ',short:'ゴンドラ',seats:8,speed:6,spacing:30,ramp:30,cabin:true,L:[500,6000],rise:1200,span:200,w:2.4,d:2.4,wid:25,hgt:10,len:22,gauge:6,rope:5.5,hang:5,col:1.1,clr:8,side:4.2,sagK:12000,base:1e8,unit:75e6,maint:3e5})
 };
-const LS={on:false,step:'',draft:null,nsel:'top',sel:null,drag:null,tap:null,pointerId:null,hist:[],redo:[],plan:null,bench:[],raf:0,p0:null};
+const lCap=T=>Math.round(3600*T.speed/T.ch.spacing*T.seats);
+const lDist=lf=>Math.hypot(lf.top.x-lf.bottom.x,lf.top.z-lf.bottom.z)*OBJ_UNIT_M;
+const lUnits=Lh=>Math.max(1,Math.round(Math.round(Lh*1000)/1000/500));
+const lMaint=lf=>lUnits(lDist(lf))*LIFT_TYPES[lf.type].cost.maint;
+const lDaily=g=>((g.map&&g.map.lift&&g.map.lift.lifts)||[]).reduce((a,lf)=>a+lMaint(lf),0);
+const lFee=lf=>Math.round(lf.cost*.1);
+DAILY.push(g=>{const m=lDaily(g);if(!m)return;if(g.funds<m)setTimeout(()=>toast('資金不足のためリフト維持費の一部を支払えませんでした(不足 '+yen(m-g.funds)+')'),0);g.funds=Math.max(0,g.funds-m)});
+const LS={type:'quad',on:false,step:'',draft:null,nsel:'top',sel:null,drag:null,tap:null,pointerId:null,hist:[],redo:[],plan:null,bench:[],raf:0,p0:null};
 const LC=new Map();
 const LM={g:null,hid:new Map(),run:new Map(),pose:{x:0,y:0,z:0,yaw:0},last:0};
 const lq=v=>Math.round(v*100)/100;
-function lift(){if(!G.map.lift||!Array.isArray(G.map.lift.lifts))G.map.lift={v:1,n:0,lifts:[]};return G.map.lift}
+function lift(){if(!G.map.lift||!Array.isArray(G.map.lift.lifts))G.map.lift={v:1,n:0,k:{},lifts:[]};const L=G.map.lift;if(!L.k)L.k={};return L}
 function lAll(){return lift().lifts.concat(LS.bench)}
 function lNewId(){return'L_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6)}
-function lCost(T,Lh){const v=Math.round(T.cost.base+T.cost.perM*Lh);return Number.isFinite(v)&&v>=0?v:0}
+function lCost(T,Lh){const v=T.cost.base+lUnits(Lh)*T.cost.unit;return Number.isFinite(v)&&v>=0?v:0}
 function sanitizeLift(s){
- const out={v:1,n:0,lifts:[],fix:0};if(!s||typeof s!=='object'||!Array.isArray(s.lifts))return out;
+ const out={v:1,n:0,k:{},lifts:[],fix:0};if(!s||typeof s!=='object'||!Array.isArray(s.lifts))return out;
  const seen=new Set(),ok=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1200,pt=p=>!!p&&typeof p==='object'&&ok(p.x)&&ok(p.z);
- for(const q of s.lifts){
+ for(const r of s.lifts){
+  const q=r&&r.type==='fixed4'?Object.assign({},r,{type:'quad'}):r;
   if(out.lifts.length>=LIFT_MAX){out.fix++;continue}
   if(!q||typeof q!=='object'||typeof q.id!=='string'||!q.id||q.id.length>64||seen.has(q.id)||q.id==='__draft'||typeof q.type!=='string'||!has(LIFT_TYPES,q.type)||!pt(q.bottom)||!pt(q.top)){out.fix++;continue}
   seen.add(q.id);
   let cost=Number.isFinite(q.cost)&&q.cost>=0&&q.cost<=1e11?Math.round(q.cost):0;if(cost!==q.cost)out.fix++;
   const nm=typeof q.name==='string'&&q.name.trim()?q.name.trim().slice(0,30):'リフト';
   out.lifts.push({id:q.id,name:nm,type:q.type,bottom:{x:q.bottom.x,z:q.bottom.z},top:{x:q.top.x,z:q.top.z},cost,built:realDate(q.built)?q.built:''})}
- out.n=Number.isInteger(s.n)&&s.n>=0&&s.n<=1e6?s.n:out.lifts.length;return out}
+ out.n=Number.isInteger(s.n)&&s.n>=0&&s.n<=1e6?s.n:out.lifts.length;
+ for(const k in LIFT_TYPES){const v=s.k&&s.k[k];out.k[k]=Number.isInteger(v)&&v>=0&&v<=1e6?v:out.lifts.filter(x=>x.type===k).length}
+ return out}
 
 /* ---------- 地形(メッシュと同じ三角形補間) ---------- */
 function lE(t,x,z){return tRend(t,x,z)/YS+t.base}/* 標高m */
@@ -1650,15 +1664,15 @@ function liftPlan(t,lf,others){
   /* 他のリフトとの干渉。離隔距離は新しい定数を作らず、既存の寸法から導く:
      路線の占有幅=搬器の外縁(中心から T.clr.side=3.7m)。2本の占有幅が重ならない=中心線どうしが 2×3.7m 以上離れている。
      駅は敷地(14m×9.5m)そのものの重なりを見る。地形変更後の再計算でも同じ判定を使う。 */
-  const U_=OBJ_UNIT_M,sd=T.clr.side,eps=1e-6,A1=[x0*U_,z0*U_],B1=[x1*U_,z1*U_],mine=[lRect(x0,z0,ux,uz,T.st.len,T.st.wid),lRect(x1,z1,ux,uz,T.st.len,T.st.wid)],seen=new Set(),once=m=>{if(!seen.has(m)){seen.add(m);err(m)}};
+  const U_=OBJ_UNIT_M,sd=T.clr.side,gap=o=>sd+(LIFT_TYPES[o.type]||T).clr.side,eps=1e-6,A1=[x0*U_,z0*U_],B1=[x1*U_,z1*U_],mine=[lRect(x0,z0,ux,uz,T.st.len,T.st.wid),lRect(x1,z1,ux,uz,T.st.len,T.st.wid)],seen=new Set(),once=m=>{if(!seen.has(m)){seen.add(m);err(m)}};
   for(const o of others){if(o===lf||o.id===lf.id)continue;
    const oT=LIFT_TYPES[o.type]||T,A2=[o.bottom.x*U_,o.bottom.z*U_],B2=[o.top.x*U_,o.top.z*U_],od=Math.hypot(o.top.x-o.bottom.x,o.top.z-o.bottom.z)||1,oux=(o.top.x-o.bottom.x)/od,ouz=(o.top.z-o.bottom.z)/od,
     theirs=[lRect(o.bottom.x,o.bottom.z,oux,ouz,oT.st.len,oT.st.wid),lRect(o.top.x,o.top.z,oux,ouz,oT.st.len,oT.st.wid)];
    for(const a of mine)for(const b of theirs)if(lRectX(a,b,eps))once('他のリフトの駅の敷地と重なっています');
-   if(lSegDist(A1,B1,A2,B2)<2*sd-eps)once('他のリフトの路線と交差・接触・近接しています(路線の中心線どうしを'+(2*sd).toFixed(1)+'m以上離してください)');
+   if(lSegDist(A1,B1,A2,B2)<gap(o)-eps)once('他のリフトの路線と交差・接触・近接しています(路線の中心線どうしを'+gap(o).toFixed(1)+'m以上離してください)');
    for(const r of theirs)if(lSegRect(A1,B1,r,sd))once('この路線が他のリフトの駅の敷地に掛かっています');
-   for(const r of mine)if(lSegRect(A2,B2,r,sd))once('他のリフトの路線が、この駅の敷地に掛かっています')}}
- if(Lh<60||Lh>2600){P.fatal=!isFinite(Lh)||Lh<60;if(Lh<60)return P;if(Lh>2600)return P}
+   for(const r of mine)if(lSegRect(A2,B2,r,oT.clr.side))once('他のリフトの路線が、この駅の敷地に掛かっています')}}
+ if(Lh<60||Lh>6500){P.fatal=true;return P}
  /* --- 支柱の自動配置 --- */
  const side=T.clr.side,offs=[-side,0,side],A_=T.span.approach,knots=[0,A_/Lh,1-A_/Lh,1];
  const pfs=offs.map(o=>lProfile(t,x0+nx*o/U,z0+nz*o/U,x1+nx*o/U,z1+nz*o/U,knots)),pfC=pfs[1];
@@ -1710,11 +1724,11 @@ function liftPlan(t,lf,others){
  P.sup=sup;P.towers=sup.length-2;P.maxHt=sup.slice(1,-1).reduce((m,q)=>Math.max(m,q.ht),0);P.bridge=bridge;
  for(let i=0;i<sup.length-1;i++){const A=sup[i],B=sup[i+1],L=B.s-A.s;if(L<=maxSp+1e-6)continue;
   const f=L*L/K_,dep=bridgeDepthOf(A,B,L),mxc=maxClrAll(A,B,f).v;
-  if(L>T.span.bridge+1e-6||dep<T.span.bridgeDepth-1e-6||mxc>T.span.bridgeClr+1e-6){err('支柱間隔が'+maxSp+'mを超える区間が谷越え特例の条件を満たしていません');P.badBridge=true;break}}
+  if(L>T.span.bridge+1e-6||dep<T.span.bridgeDepth-1e-6||mxc>T.span.bridgeClr+1e-6){err('支柱間隔を上限'+maxSp+'m以内にできません');P.badBridge=true;break}}
  if(badSpan)err('ロープの地上高が不足する区間があります(最大'+(-worstD).toFixed(1)+'m不足)。支柱の高さ上限30mでは解消できません');
  if(P.maxHt>Hmax+1e-6)err('支柱が'+Hmax+'mを超えます');else if(P.maxHt>T.tw.ropeMax)warn('背の高い支柱があります(最大'+P.maxHt.toFixed(0)+'m)');
  if(bridge)warn('谷越え区間があります(最大'+Math.round(bridge)+'m)');
- const loop0=2*P.slopeLen+2*Math.PI*T.gauge/2;P.chairs=Math.floor(loop0/T.ch.spacing);
+ const loop0=2*P.slopeLen+2*Math.PI*T.gauge/2;P.chairs=Math.floor(loop0/T.ch.spacing);/* 脱着式は描画時に等時間間隔で再計算する */
  /* ロープのサンプル(描画用の折れ線): 5m刻み。区間内は元の曲線上の点を結ぶので曲線より常に上側 */
  const rs=[],ry=[];for(let i=0;i<sup.length-1;i++){const sp=P.spans[i],nn=Math.max(2,Math.ceil(sp.L/5));for(let k=(i?1:0);k<=nn;k++){const u=k/nn;rs.push(sp.s1+sp.L*u);ry.push(sp.y1+(sp.y2-sp.y1)*u-4*sp.f*u*(1-u))}}
  const rc=new Float64Array(rs.length);for(let i=1;i<rs.length;i++)rc[i]=rc[i-1]+Math.hypot(rs[i]-rs[i-1],ry[i]-ry[i-1]);
@@ -1737,15 +1751,19 @@ function lChairList(P){
 /* ---------- 搬器の循環(v0.7.1): 閉じたロープ上の距離 q を、時間に比例して進める ----------
    リフトごとの進行状態 st.s(m)は LM.run に id で保持する(再計算・再描画で作り直しても引き継ぐ。保存データには入れない)。
    搬器 i の位置は q_i=(i×間隔+st.s) mod 全長。間隔は全長/台数で常に一定(15m以上)。 */
-function lTab(P,t){/* 閉じたロープの「折れ点」の表。上り線・下り線はロープの折れ線の頂点(5m刻み+支柱位置)、折り返しは円弧を32分割。
-   各区間で位置は距離に対して厳密に直線なので、補間してもロープからずれない。最後の点=最初の点(周回)。再計算ごとに1回だけ作る */
+function lSpeed(P,s){/* 脱着式: 駅構内は最高速度の20%。前後 ramp m で等加速度の加減速 */
+ const T=P.T;if(!T.detach)return T.speed;const d=Math.max(0,Math.min(s,P.Lh-s)-T.st.len/2);return T.speed*Math.sqrt(.04+.96*Math.min(1,d/T.ramp))}
+function lTab(P,t){/* 閉じたロープの折れ点の表。Q=距離, Tm=その点に達する時刻(秒)。脱着式は駅付近を1m刻みにする */
  const R=P.T.gauge/2,n=P.rs.length,Lr=P.rc[n-1],pr=Math.PI*R,loop=2*Lr+2*pr,NA=32,raw=[];
  for(let i=0;i<n;i++)raw.push(P.rc[i]);for(let k=1;k<NA;k++)raw.push(Lr+pr*k/NA);
  for(let i=n-1;i>=0;i--)raw.push(Lr+pr+(Lr-P.rc[i]));for(let k=1;k<NA;k++)raw.push(2*Lr+pr+pr*k/NA);raw.push(loop);
- const qs=[];for(const q of raw)if(!qs.length||q-qs[qs.length-1]>1e-9)qs.push(q);
- const M=qs.length-1,Q=new Float64Array(qs),X=new Float32Array(M+1),Y=new Float32Array(M+1),Z=new Float32Array(M+1),W=new Float32Array(M+1);
- for(let j=0;j<=M;j++){const a=lLoopAt(P,j===M?0:qs[j]),w=lWorld(P,a.s,a.lat);X[j]=w[0];Z[j]=w[1];Y[j]=yOf(t,a.y);W[j]=Math.atan2(a.hs*P.ux+a.hl*P.nx,a.hs*P.uz+a.hl*P.nz)}
- return{M,loop,Q,X,Y,Z,W}}
+ if(P.T.detach)for(let z=0,m=Math.min(Lr,P.T.st.len/2+P.T.ramp+5);z<=m;z++)raw.push(z,Lr-z,Lr+pr+z,2*Lr+pr-z);
+ raw.sort((a,b)=>a-b);const qs=[];for(const q of raw)if(!qs.length||q-qs[qs.length-1]>1e-6)qs.push(q);
+ const M=qs.length-1,Q=new Float64Array(qs),Tm=new Float64Array(M+1),X=new Float32Array(M+1),Y=new Float32Array(M+1),Z=new Float32Array(M+1),W=new Float32Array(M+1);
+ for(let j=0;j<=M;j++){const a=lLoopAt(P,j===M?0:qs[j]),w=lWorld(P,a.s,a.lat);X[j]=w[0];Z[j]=w[1];Y[j]=yOf(t,a.y);W[j]=Math.atan2(a.hs*P.ux+a.hl*P.nx,a.hs*P.uz+a.hl*P.nz);
+  if(j)Tm[j]=Tm[j-1]+(Q[j]-Q[j-1])/lSpeed(P,lLoopAt(P,(Q[j]+Q[j-1])/2).s)}
+ return{M,loop,dur:Tm[M],Q,Tm,X,Y,Z,W}}
+function lMap(a,b,v){const i=lBs(a,v),d=a[i+1]-a[i];return b[i]+(b[i+1]-b[i])*(d>0?Math.max(0,Math.min(1,(v-a[i])/d)):0)}
 function lPose(tb,q,o){/* 距離 q の位置と向き(ヨー)を o に書く。新しいオブジェクトは作らない */
  const Q=tb.Q;let lo=0;
  if(q>=Q[tb.M])lo=tb.M-1;else if(q>Q[0]){let hi=tb.M;while(hi-lo>1){const m=(lo+hi)>>1;if(Q[m]<=q)lo=m;else hi=m}}
@@ -1778,24 +1796,27 @@ function lgCyl(B,cx,cy,cz,r,h,n,axis,col){/* axis 'y'=鉛直軸(ボーラ), 'x'=
 function lgGeo(B){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(B.p),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(B.n),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(B.c),3));return g}
 const lgNew=()=>({p:[],n:[],c:[]});
 function lgSrc(T){
- /* 搬器・支柱の部品。原点は 搬器=ロープ吊り点 / 脚=基礎の下端 / 柱=下端(高さ1の単位柱) / 腕木=ロープ位置 */
- const S={},ch=T.ch,tw=T.tw,g=T.gauge/2,steel=0x8c96a0,dark=0x30343a;
- let B=lgNew();lgBox(B,0,-ch.hang/2,0,.08,ch.hang,.08,0x444b54);lgBox(B,0,-ch.hang,0,ch.w,.14,ch.d,0xc83a32);lgBox(B,0,-ch.hang+.45,-ch.d/2+.05,ch.w,.8,.1,0xc83a32);lgBox(B,0,-ch.hang-.05,ch.d/2-.04,ch.w,.06,.06,0x444b54);S.chair=B;
+ /* 原点は 搬器=ロープ吊り点 / 脚=基礎の下端 / 柱=下端(高さ1の単位柱) / 腕木=ロープ位置 */
+ const S={},ch=T.ch,tw=T.tw,g=T.gauge/2,steel=0x8c96a0,dark=0x30343a,h=ch.hang,w=ch.w,d=ch.d;
+ let B=lgNew();
+ if(ch.cabin){const top=-h+2.4;lgBox(B,0,top/2,0,.14,-top,.14,0x444b54);lgBox(B,0,top,0,w,.2,d,0xe8ecef);lgBox(B,0,-h+.5,0,w,1,d,0xd9772b);
+  lgBox(B,0,-h+1.55,0,w-.08,1.1,d-.08,0x27465e);for(const x of[-1,1])for(const z of[-1,1])lgBox(B,x*(w/2-.07),-h+1.65,z*(d/2-.07),.14,1.3,.14,0xd9772b)}
+ else{const c=T.detach?0x1f5fa8:T.seats===2?0x2f8f5b:0xc83a32;lgBox(B,0,-h/2,0,.08,h,.08,0x444b54);lgBox(B,0,-h,0,w,.14,d,c);lgBox(B,0,-h+.45,-d/2+.05,w,.8,.1,c);lgBox(B,0,-h-.05,d/2-.04,w,.06,.06,0x444b54);
+  if(T.detach)lgBox(B,0,-h+1.3,-.05,w,.08,d-.1,0x9fc4e8)}
+ S.chair=B;
  B=lgNew();lgFrus(B,0,0,0,tw.foot/2,tw.col*.9,tw.footH,0xb9bec4);S.foot=B;
- B=lgNew();{const c=lcol(0x9aa3ac),r=tw.col/2/OBJ_UNIT_M,hq=[[-r,0,-r],[r,0,-r],[r,0,r],[-r,0,r]].map(p=>[p[0]*OBJ_UNIT_M,0,p[2]*OBJ_UNIT_M]);
-  /* 単位柱: 高さ1の柱。lgFace は高さにYSを掛けるので 1/YS m を高さとして与え、表示上の高さを1にする */
-  const hm=1/YS;lgHex(B,[[-tw.col/2,0,-tw.col/2],[tw.col/2,0,-tw.col/2],[tw.col/2,0,tw.col/2],[-tw.col/2,0,tw.col/2],[-tw.col/2,hm,-tw.col/2],[tw.col/2,hm,-tw.col/2],[tw.col/2,hm,tw.col/2],[-tw.col/2,hm,tw.col/2]],c)}S.mast=B;
+ B=lgNew();{const c=lcol(0x9aa3ac),r=tw.col/2,hm=1/YS;lgHex(B,[[-r,0,-r],[r,0,-r],[r,0,r],[-r,0,r],[-r,hm,-r],[r,hm,-r],[r,hm,r],[-r,hm,r]],c)}S.mast=B;
  B=lgNew();lgBox(B,0,-.95,0,tw.arm,.5,.6,steel);for(const sx of[-g,g]){lgBox(B,sx,-.55,0,.5,.5,.9,steel);lgCyl(B,sx,-.35,0,.35,.35,8,'x',dark)}S.headS=B;
  B=lgNew();lgBox(B,0,-.95,0,tw.arm,.5,.6,steel);for(const sx of[-g-.5,g+.5])lgBox(B,sx,.2,0,.3,2.3,.3,steel);lgBox(B,0,1.35,0,tw.arm+1.2,.3,.45,steel);
  for(const sx of[-g,g]){lgBox(B,sx,.95,0,.3,.7,.5,steel);lgCyl(B,sx,.35,0,.35,.35,8,'x',dark)}S.headH=B;
  return S}
 function lgfx(){
- if(LM.g)return LM.g;const T=LIFT_TYPES.fixed4;
+ if(LM.g)return LM.g;const src={};for(const k in LIFT_TYPES)src[k]=lgSrc(LIFT_TYPES[k]);
  const std=o=>new THREE.MeshStandardMaterial(Object.assign({vertexColors:true,flatShading:true,roughness:.85,metalness:.05},o));
  const pt=c=>new THREE.PointsMaterial({color:c,size:14,sizeAttenuation:false});
  LM.g={mat:std({}),matD:std({transparent:true,opacity:.8}),matB:std({color:0xff9a9a,transparent:true,opacity:.85}),
   rope:new THREE.LineBasicMaterial({color:0x23272d}),route:new THREE.LineBasicMaterial({color:0xffa81f}),routeB:new THREE.LineBasicMaterial({color:0xff4d4d}),
-  ptB:pt(0x2f9de0),ptT:pt(0xe0453a),ptW:pt(0xff3b30),src:lgSrc(T)};
+  ptB:pt(0x2f9de0),ptT:pt(0xe0453a),ptW:pt(0xff3b30),src};
  LM.g.ptW.depthTest=false;return LM.g}
 /* インスタンス行列(列優先)。回転は ヨー→ピッチ(局所X軸まわり)、sx/sy/sz は局所軸の拡大 */
 function lgM(a,o,px,py,pz,yaw,tilt,sx,sy,sz){
@@ -1809,7 +1830,7 @@ function lChunk(e,o,kind,x,y,z,r,thr,far){
  e.grp.add(o);e.chunks.push(k);return k}
 function liftBuildEntry(lf,draft){
  const t=MV.t,G_=lgfx(),id=draft?'__draft':lf.id;dropEntry(id);
- const P=liftPlan(t,lf,lAll()),e={id,P,grp:new THREE.Group(),chunks:[],draft:!!draft};LC.set(id,e);MV.liftGrp.add(e.grp);
+ const P=liftPlan(t,lf,lAll()),S_=G_.src[lf.type],e={id,P,grp:new THREE.Group(),chunks:[],draft:!!draft};LC.set(id,e);MV.liftGrp.add(e.grp);
  const bad=!P.ok,mat=draft?(bad?G_.matB:G_.matD):G_.mat,rope=G_.rope,routeM=bad?G_.routeB:G_.route;
  const yo=ex=>yOf(t,ex);
  /* 駅マーカー(遠景)と要点検マーカー */
@@ -1824,12 +1845,15 @@ function liftBuildEntry(lf,draft){
  for(const[i,st]of[[0,stn[0]],[1,stn[1]]]){
   const top=i===1,F=top?P.Ft:P.Fb,ft=top?P.ft:P.fb,th=P.yaw+(top?Math.PI:0),c=Math.cos(th),s=Math.sin(th),B=lgNew(),hl=T.st.len/2,hw=T.st.wid/2,rope_=T.st.rope;
   const roofC=top?0xc8473d:0x2f7fb8;
-  lgBox(B,0,-.3,0,T.st.wid,.6,T.st.len,0xb9bec4);
-  for(const sx of[-1,1])for(const sz of[-1,1])lgBox(B,sx*(hw-.45),(T.st.hgt-T.st.roof)/2,sz*(hl-.5),.5,T.st.hgt-T.st.roof,.5,0x7d8791);
-  lgBox(B,0,T.st.hgt-T.st.roof/2,0,T.st.wid+.4,T.st.roof,T.st.len+.6,roofC);
-  lgBox(B,0,1.6,-hl+.2,T.st.wid,3.2,.3,0xaeb6be);
+  const W=T.st.wid,Ln=T.st.len,H=T.st.hgt,rf=T.st.roof;
+  lgBox(B,0,-.3,0,W,.6,Ln,0xb9bec4);
+  for(const sx of[-1,1])for(const sz of[-1,1])lgBox(B,sx*(hw-.45),(H-rf)/2,sz*(hl-.5),.5,H-rf,.5,0x7d8791);
+  if(T.detach){/* 脱着式: 両側面を壁で囲った大型駅舎(路線方向は開放) */
+   for(const sx of[-1,1]){lgBox(B,sx*(hw-.2),1.1,0,.4,2.2,Ln,0xaeb6be);lgBox(B,sx*(hw-.2),(2.2+H-2)/2,0,.2,H-4.2,Ln,0x35566f);lgBox(B,sx*(hw-.2),H-1.3,0,.4,1.4,Ln,0xe4e8eb)}
+   lgBox(B,0,H-rf/2-.3,0,W,rf,Ln,roofC);lgBox(B,0,H-.15,0,W*.55,.3,Ln,roofC)}
+  else{lgBox(B,0,H-rf/2,0,W,rf,Ln,roofC);lgBox(B,0,1.6,-hl+.2,T.gauge*.6,3.2,.3,0xaeb6be)}
   lgBox(B,0,rope_/2-.1,0,.6,rope_-.2,.6,0x6b737c);lgCyl(B,0,rope_,0,T.gauge/2,.35,14,'y',top?0x23272d:0x3a4047);
-  if(top){lgBox(B,0,T.st.hgt+.9,-hl/2,5,1.8,4,0x4b525a);lgBox(B,0,T.st.hgt+.4,hl/2-1,1.2,.8,1.2,0x4b525a)}else lgBox(B,0,T.st.hgt+.5,-hl/2,2.4,1,2,0xe0a020);
+  if(top)lgBox(B,0,H-rf-.7,-hl/2,2.6,1.4,2.4,0x4b525a);
   /* 基礎: 敷地の外周の折れ点ごとに、床から地面まで垂直な壁を作る */
   const pp=ft.pts,rl=pp.map(p=>{const wx=(p.x-st.x)*U,wz=(p.z-st.z)*U;return[wx*c-wz*s,p.e-F,wx*s+wz*c]});
   for(let k=0;k<rl.length;k++){const a=rl[k],b=rl[(k+1)%rl.length];if(a[1]>-.01&&b[1]>-.01)continue;lgFace(B,[[a[0],0,a[2]],[b[0],0,b[2]],[b[0],Math.min(b[1],0)-.3,b[2]],[a[0],Math.min(a[1],0)-.3,a[2]]],[0,-5,0],lcol(0x8d949b))}
@@ -1843,7 +1867,7 @@ function liftBuildEntry(lf,draft){
   let rad=0;for(const p of pos)rad=Math.max(rad,Math.hypot(p.x-cx,p.z-cz,yo(p.q.y)-cy));rad+=(T.tw.maxH*YS)+3;
   const nS=grp.filter(q=>q.kind==='sup').length,nH=grp.length-nS;
   const mkI=(geo,n)=>{const im=new THREE.InstancedMesh(lgGeo(geo),mat,n);return im};
-  const imF=mkI(G_.src.foot,grp.length),imM=mkI(G_.src.mast,grp.length),imS=nS?mkI(G_.src.headS,nS):null,imH=nH?mkI(G_.src.headH,nH):null;let iS=0,iH=0;
+  const imF=mkI(S_.foot,grp.length),imM=mkI(S_.mast,grp.length),imS=nS?mkI(S_.headS,nS):null,imH=nH?mkI(S_.headH,nH):null;let iS=0,iH=0;
   pos.forEach((p,i)=>{const q=p.q,gb=Math.min(lE(t,p.x,p.z),lE(t,p.x+.14,p.z),lE(t,p.x-.14,p.z),lE(t,p.x,p.z+.14),lE(t,p.x,p.z-.14))-.2,yaw=P.yaw;
    const rx=p.x-cx,rz=p.z-cz;
    lgM(imF.instanceMatrix.array,i*16,rx,yo(gb)-cy,rz,yaw,0,1,1,1);
@@ -1866,16 +1890,16 @@ function liftBuildEntry(lf,draft){
     搬器は毎フレーム現在の距離 q の窓へ割り当て直し、既存の行列配列を上書きするだけ(オブジェクトは増やさない)。 */
  const loopLen=2*P.rc[P.rc.length-1]+2*Math.PI*R,nCh=P.chairs;
  if(nCh>0&&loopLen>0){
-  const tab=lTab(P,t),step=loopLen/nCh,nw=Math.max(1,Math.ceil(loopLen/400)),wd=loopLen/nw,cap=Math.ceil(wd/step)+2,wins=[];
+  const tab=lTab(P,t),nC=P.chairs=Math.max(1,Math.floor(tab.dur*T.speed/T.ch.spacing+1e-6)),step=tab.dur/nC,nw=Math.max(1,Math.ceil(loopLen/400)),wd=loopLen/nw,wins=[];
   const pp=[],po0={x:0,y:0,z:0,yaw:0};
   for(let w=0;w<nw;w++){const q0=w*wd,q1=(w+1)*wd;pp.length=0;lPose(tab,q0,po0);pp.push([po0.x,po0.y,po0.z]);lPose(tab,Math.min(q1,tab.loop-1e-9),po0);pp.push([po0.x,po0.y,po0.z]);
    for(let j=0;j<=tab.M;j++)if(tab.Q[j]>q0&&tab.Q[j]<q1)pp.push([tab.X[j],tab.Y[j],tab.Z[j]]);
    const mn=[1e18,1e18,1e18],mx=[-1e18,-1e18,-1e18];for(const v of pp)for(let k=0;k<3;k++){if(v[k]<mn[k])mn[k]=v[k];if(v[k]>mx[k])mx[k]=v[k]}
    const cx=(mn[0]+mx[0])/2,cy=(mn[1]+mx[1])/2,cz=(mn[2]+mx[2])/2;let rad=0;for(const v of pp)rad=Math.max(rad,Math.hypot(v[0]-cx,v[1]-cy,v[2]-cz));rad+=T.ch.hang*YS+1;
-   const im=new THREE.InstancedMesh(lgGeo(G_.src.chair),mat,cap);im.count=0;
+   const cap=Math.ceil((lMap(tab.Q,tab.Tm,Math.min(q1,tab.loop))-lMap(tab.Q,tab.Tm,q0))/step)+2,im=new THREE.InstancedMesh(lgGeo(S_.chair),mat,cap);im.count=0;
    if(im.instanceMatrix.setUsage&&THREE.DynamicDrawUsage)im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
    const k=lChunk(e,im,'chair',cx,cy,cz,rad,LIFT_LOD.chair,false);k.cap=cap;k.n=0;wins.push(k)}
-  e.anim={tab,n:nCh,step,loop:loopLen,wd,nw,wins,st:lRunState(id,loopLen),speed:T.speed};lAnimEntry(e)}
+  e.anim={tab,n:nC,step,loop:tab.dur,wd,nw,wins,st:lRunState(id,tab.dur)};lAnimEntry(e)}
  return e}
 function dropEntry(id){const e=LC.get(id);if(!e)return;if(MV.liftGrp)MV.liftGrp.remove(e.grp);
  for(const k of e.chunks){const o=k.o;if(o.geometry)o.geometry.dispose();if(o.isInstancedMesh&&o.dispose)o.dispose()}LC.delete(id)}
@@ -1896,12 +1920,12 @@ function liftSessionReset(){
 function lAnimEntry(e){/* 搬器の行列を現在の進行状態から書き直す(割り当てなし) */
  const A=e.anim;if(!A)return;const tb=A.tab,po=LM.pose,wins=A.wins,loop=A.loop,s=A.st.s;
  for(let w=0;w<wins.length;w++)wins[w].n=0;
- for(let i=0;i<A.n;i++){let q=(i*A.step+s)%loop;if(q<0)q+=loop;let w=(q/A.wd)|0;if(w>=A.nw)w=A.nw-1;const k=wins[w];if(k.n>=k.cap)continue;
+ for(let i=0;i<A.n;i++){const q=lMap(tb.Tm,tb.Q,(i*A.step+s)%loop);let w=(q/A.wd)|0;if(w>=A.nw)w=A.nw-1;const k=wins[w];if(k.n>=k.cap)continue;
   lPose(tb,q,po);lgM(k.o.instanceMatrix.array,k.n*16,po.x-k.x,po.y-k.y,po.z-k.z,po.yaw,0,1,1,1);k.n++}
  for(let w=0;w<wins.length;w++){const k=wins[w];k.o.count=k.n;k.o.instanceMatrix.needsUpdate=true}}
 function liftAnimTick(dt){/* dt秒だけ全リフトを進める(時間ベース。フレームレートに依存しない) */
  if(!(dt>0)||!Number.isFinite(dt))return;
- for(const e of LC.values()){const A=e.anim;if(!A)continue;const st=A.st;st.s=(st.s+A.speed*dt)%A.loop;if(!Number.isFinite(st.s))st.s=0;lAnimEntry(e)}}
+ for(const e of LC.values()){const A=e.anim;if(!A)continue;const st=A.st;st.s=(st.s+dt)%A.loop;if(!Number.isFinite(st.s))st.s=0;lAnimEntry(e)}}
 function liftAnimate(ts){/* 描画フレームから呼ぶ。経過時間は rAF のタイムスタンプ差。タブ復帰などの長い空白は0.1秒に丸める */
  const now=ts||performance.now();let dt=LM.last?(now-LM.last)/1000:0;LM.last=now;if(!(dt>0))dt=0;if(dt>.1)dt=.1;
  if(LM.animOn!==false)liftAnimTick(dt)}
@@ -1923,8 +1947,8 @@ function liftHideUpdate(){
  if(ps.length){
   const run=(arr,rk)=>{const fl=new Uint8Array(arr.length);
    for(let n=0;n<arr.length;n++){const q=arr[n],rad=(rk?q.s*OBJ_SCALE.rock.kw:q.s*OBJ_SCALE.tree.model.r*OBJ_SCALE.tree.kw)*U;
-    for(const P of ps){const wx=(q.x-P.x0)*U,wz=(q.z-P.z0)*U,al=wx*P.ux+wz*P.uz,la=Math.abs(wx*P.nx+wz*P.nz),T=P.T,half=(al<8||al>P.Lh-8)?T.st.wid/2+2:T.clr.side+2;
-     if(al>-8-rad&&al<P.Lh+8+rad&&la<half+rad){fl[n]=1;break}}}
+    for(const P of ps){const wx=(q.x-P.x0)*U,wz=(q.z-P.z0)*U,al=wx*P.ux+wz*P.uz,la=Math.abs(wx*P.nx+wz*P.nz),T=P.T,e_=T.st.len/2+1,half=(al<e_||al>P.Lh-e_)?T.st.wid/2+2:T.clr.side+2;
+     if(al>-e_-rad&&al<P.Lh+e_+rad&&la<half+rad){fl[n]=1;break}}}
    LM.hid.set(arr,fl)};
   run(t.trees,0);run(t.rocks,1)}
  if((had||LM.hid.size)&&(MV.imT||MV.imR))mvInstances(t,null)}
@@ -1947,8 +1971,10 @@ function liftP0(){if(LS.p0&&LS.p0.geo===MV.geo)return LS.p0;const r=liftPhase0(1
 if(typeof window!=='undefined')window.liftPhase0=liftPhase0;
 
 /* ---------- 取引(建設・削除・改名・Undo/Redo)。保存に失敗したら変更前へ完全に戻す ---------- */
-function lSnap(){const L=lift();return{l:JSON.stringify(L.lifts),n:L.n,f:G.funds}}
-function lRestore(b){const L=lift();L.lifts=JSON.parse(b.l);L.n=b.n;G.funds=b.f;if(LS.sel&&!L.lifts.some(x=>x.id===LS.sel))LS.sel=null}
+function lSnap(){const L=lift();return{l:JSON.stringify(L.lifts),n:L.n,k:JSON.stringify(L.k),f:G.funds}}
+function lRestore(b){const L=lift();L.lifts=JSON.parse(b.l);L.n=b.n;L.k=JSON.parse(b.k);G.funds=b.f;if(LS.sel&&!L.lifts.some(x=>x.id===LS.sel))LS.sel=null}
+/* リフトのUndo/Redoは操作した日のうちだけ有効(日付経過後の建設費の払い戻しを防ぐ) */
+function lPurge(){if(!G)return;const f=a=>a.filter(x=>x.day===G.day);LS.hist=f(LS.hist);LS.redo=f(LS.redo)}
 function lAfterTx(){mvLiftRefresh();upd();liftRefreshPanel()}
 function lTx(label,mut,o){
  o=o||{};const dF=o.dF||0;if(!Number.isSafeInteger(dF)){toast('金額が不正です');return false}
@@ -1956,21 +1982,22 @@ function lTx(label,mut,o){
  const b=lSnap(),L=lift();
  try{mut(L);G.funds+=dF}catch(err){console.error(err);lRestore(b);toast('処理に失敗したため取り消しました');lAfterTx();return false}
  if(!Number.isFinite(G.funds)||G.funds<0||!saveGame(true)){lRestore(b);toast('保存に失敗したため操作を取り消しました');lAfterTx();return false}
- if(o.hist!==false){LS.hist.push({label,b:{l:b.l,n:b.n},a:{l:JSON.stringify(L.lifts),n:L.n},dF});if(LS.hist.length>60)LS.hist.shift();LS.redo=[]}
+ if(o.hist!==false){lPurge();LS.hist.push({day:G.day,label,b:{l:b.l,n:b.n,k:b.k},a:{l:JSON.stringify(L.lifts),n:L.n,k:JSON.stringify(L.k)},dF});if(LS.hist.length>60)LS.hist.shift();LS.redo=[]}
  lAfterTx();return true}
 function lStep(dir){
+ lPurge();
  const from=dir==='undo'?LS.hist:LS.redo,to=dir==='undo'?LS.redo:LS.hist;
  if(!from.length){toast(dir==='undo'?'元に戻せる操作がありません':'やり直せる操作がありません');return false}
  const en=from[from.length-1],tg=dir==='undo'?en.b:en.a,dF=dir==='undo'?-en.dF:en.dF;
  if(G.funds+dF<0){toast('資金が不足しているため、やり直せません');return false}
  const b=lSnap(),L=lift();
- try{L.lifts=JSON.parse(tg.l);L.n=tg.n;G.funds+=dF}catch(err){lRestore(b);toast('処理に失敗したため取り消しました');lAfterTx();return false}
+ try{L.lifts=JSON.parse(tg.l);L.n=tg.n;L.k=JSON.parse(tg.k);G.funds+=dF}catch(err){lRestore(b);toast('処理に失敗したため取り消しました');lAfterTx();return false}
  if(!saveGame(true)){lRestore(b);toast('保存に失敗したため、操作を取り消しました');lAfterTx();return false}
  from.pop();to.push(en);if(to.length>60)to.shift();if(LS.sel&&!L.lifts.some(x=>x.id===LS.sel))LS.sel=null;lAfterTx();return true}
 
 /* ---------- 建設操作 ---------- */
 function lBound(v){const l=MV.t.size/2-3;return cclamp(v,-l,l)}
-function liftDraftBuild(){const d=LS.draft;if(!d||!d.bottom||!d.top)return;liftBuildEntry({id:'__draft',name:'建設予定',type:'fixed4',bottom:d.bottom,top:d.top},true);LS.plan=LC.get('__draft').P}
+function liftDraftBuild(){const d=LS.draft;if(!d||!d.bottom||!d.top)return;liftBuildEntry({id:'__draft',name:'建設予定',type:LS.type,bottom:d.bottom,top:d.top},true);LS.plan=LC.get('__draft').P}
 function liftDraftRefresh(){dropEntry('__draft');LS.plan=null;liftDraftBuild();liftHideUpdate();liftGizmos();liftRefreshStat();mvDraw()}
 function liftPlace(p){
  if(!LS.draft)LS.draft={bottom:null,top:null};const pt={x:lq(lBound(p.x)),z:lq(lBound(p.z))};
@@ -1987,14 +2014,14 @@ function liftConfirm(){
  if(!liftP0().ok){toast('地形メッシュの照合に失敗したため、建設できません');return}
  if(lift().lifts.length>=LIFT_MAX){toast('リフトは最大'+LIFT_MAX+'本までです');return}
  if(G.funds<P.cost){toast('資金が不足しています');return}
- const lf={id:lNewId(),name:'第'+((lift().n|0)+1)+'リフト',type:'fixed4',bottom:{x:d.bottom.x,z:d.bottom.z},top:{x:d.top.x,z:d.top.z},cost:P.cost,built:G.date};
- if(lTx('build',L=>{L.lifts.push(lf);L.n=(L.n|0)+1},{dF:-P.cost})){LS.draft=null;LS.plan=null;LS.step='';LS.sel=lf.id;dropEntry('__draft');liftHideUpdate();liftGizmos();liftRefreshPanel();liftFocus(lf.id);toast('リフトを建設しました')}}
+ const lf={id:lNewId(),name:LIFT_TYPES[LS.type].short+((lift().k[LS.type]|0)+1),type:LS.type,bottom:{x:d.bottom.x,z:d.bottom.z},top:{x:d.top.x,z:d.top.z},cost:P.cost,built:G.date};
+ if(lTx('build',L=>{L.lifts.push(lf);L.n=(L.n|0)+1;L.k[lf.type]=(L.k[lf.type]|0)+1},{dF:-P.cost})){LS.draft=null;LS.plan=null;LS.step='';LS.sel=lf.id;dropEntry('__draft');liftHideUpdate();liftGizmos();liftRefreshPanel();liftFocus(lf.id);toast('リフトを建設しました')}}
 function liftDiscard(){LS.draft=null;LS.plan=null;LS.step=lift().lifts.length<LIFT_MAX?'b':'';dropEntry('__draft');liftHideUpdate();liftGizmos();liftRefreshPanel();mvDraw()}
-function liftDelete(id){const lf=lift().lifts.find(x=>x.id===id);if(!lf||!confirm('「'+lf.name+'」を削除しますか？(返金はありません。「元に戻す」で復元できます)'))return;
- if(lTx('delete',L=>{L.lifts=L.lifts.filter(x=>x.id!==id)},{dF:0}))toast('リフトを削除しました')}
+function liftDelete(id){const lf=lift().lifts.find(x=>x.id===id);if(!lf||!confirm('「'+lf.name+'」を撤去しますか？\n撤去費用 '+yen(lFee(lf))+'(建設費の10%。建設費の返金はありません。「元に戻す」で復元できます)'))return;
+ if(lTx('delete',L=>{L.lifts=L.lifts.filter(x=>x.id!==id)},{dF:-lFee(lf)}))toast('リフトを撤去しました')}
 function liftRename(id){const lf=lift().lifts.find(x=>x.id===id);if(!lf)return;const r=prompt('リフト名',lf.name),nm=r&&r.trim().slice(0,30);if(!nm||nm===lf.name)return;
  lTx('rename',L=>{const q=L.lifts.find(x=>x.id===id);if(q)q.name=nm},{dF:0})}
-function liftFocus(id){const e=LC.get(id);if(!e||!e.P||e.P.fatal||e.P.ux===undefined)return;const P=e.P,w=lWorld(P,P.Lh/2,0);MV.tx=w[0];MV.tz=w[1];MV.d=cclamp(P.Lh/OBJ_UNIT_M*1.6,150,2600);mvDraw()}
+function liftFocus(id){const e=LC.get(id);if(!e||!e.P||e.P.fatal||e.P.ux===undefined)return;const P=e.P,w=lWorld(P,P.Lh/2,0);MV.tx=w[0];MV.tz=w[1];MV.d=cclamp(P.Lh/OBJ_UNIT_M*1.6,150,5600);mvDraw()}
 function liftToggle(){
  if(EM.on){toast('先に地形造成を終了してください');return}
  if(CS.on){courseToggle();if(CS.on)return}
@@ -2042,13 +2069,18 @@ function lStatus(id){const e=LC.get(id);return e&&e.P&&!e.P.ok?'要点検':'正�
 function lIssues(P){return P.issues.map(i=>'<p class="emn" style="color:'+(i.k==='e'?'#e5484d':'#d98a00')+'">'+(i.k==='e'?'✕ ':'△ ')+E(i.m)+'</p>').join('')}
 function lStats(P){if(!P||P.ux===undefined||!P.fb)return P?lIssues(P):'';
  return'<p class="emn">水平 '+Math.round(P.Lh)+'m・斜長 '+Math.round(P.slopeLen)+'m・高低差 '+Math.round(P.rise)+'m・平均 '+P.avg.toFixed(1)+'°<br>支柱 '+(P.towers==null?'-':P.towers+'本(最大'+Math.round(P.maxHt||0)+'m)')+'・搬器 '+(P.chairs||0)+'台・最低地上高(左右含む) '+(P.minClr!=null&&P.minClr<1e17?P.minClr.toFixed(1)+'m':'-')+'<br>駅敷地の高低差: 山麓 '+P.fb.range.toFixed(1)+'m / 山頂 '+P.ft.range.toFixed(1)+'m<br>建設費 '+yen(P.cost)+'</p>'+lIssues(P)}
-function liftStatHTML(){return LS.plan?lStats(LS.plan):''}
+function lInfo(lf,P){const T=LIFT_TYPES[lf.type],r=[['リフト名',E(lf.name)],['種類',T.name],['路線距離(水平)',Math.round(lDist(lf))+' m'],['高低差',P&&P.rise!=null?Math.round(P.rise)+' m':'-'],['最高速度',T.speed.toFixed(1)+' m/s'],['定員(搬器1基)',T.seats+'人'],['理論輸送能力',lCap(T).toLocaleString('ja-JP')+' 人/時'],['建設費',yen(lf.cost)],['維持費(1日)',yen(lMaint(lf))]];
+ return'<div style="display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px">'+r.map(x=>'<span style="color:var(--sub)">'+x[0]+'</span><b>'+x[1]+'</b>').join('')+'</div>'}
+function lTypePick(){const T=LIFT_TYPES[LS.type],l=T.lim;return'<div class="seg">'+Object.keys(LIFT_TYPES).map(k=>'<button class="btn '+(LS.type===k?'on':'')+'" data-lf="type" data-v="'+k+'" aria-pressed="'+(LS.type===k)+'">'+LIFT_TYPES[k].name+'</button>').join('')+'</div><p class="emn">'+T.seats+'人乗り・'+T.speed.toFixed(1)+'m/s・'+lCap(T).toLocaleString('ja-JP')+'人/時<br>距離 '+l.lenMin+'～'+l.lenMax+'m・高低差 '+l.riseMin+'～'+l.riseMax+'m</p>'}
+function liftStatHTML(){const P=LS.plan;return P?lStats(P)+(P.cost!=null?'<p class="emn">維持費 '+yen(lUnits(P.Lh)*P.T.cost.maint)+' / 日</p>':''):''}
 function liftRefreshStat(){const el=document.getElementById('lf-stat');if(el)el.innerHTML=liftStatHTML()}
 function liftPanel(){
+ lPurge();
  const L=lift().lifts,P=LS.plan,draft=LS.draft,prev=LS.step==='p'&&P,okb=prev&&P.ok&&LS.p0&&LS.p0.ok&&G.funds>=P.cost&&L.length<LIFT_MAX;
  let h='<div class="cspanel" id="lfpanel"><div class="cshd"><b>リフト建設</b><button class="btn" data-lf="close">終了</button></div>';
  h+='<div class="seg"><button class="btn" style="flex:1 1 26%" data-lf="new" '+(L.length<LIFT_MAX?'':'disabled')+'>＋ 新設</button><button class="btn" style="flex:1 1 26%" data-lf="undo" '+(LS.hist.length?'':'disabled')+'>↶ 戻す</button><button class="btn" style="flex:1 1 26%" data-lf="redo" '+(LS.redo.length?'':'disabled')+'>↷ やり直し</button></div>';
  if(LS.p0&&!LS.p0.ok)h+='<p class="emn" style="color:#e5484d">地形メッシュの照合に失敗したため、新規建設はできません。</p>';
+ if(LS.step)h+=lTypePick();
  if(LS.step==='b')h+='<p class="emn">マップをタップして<b>山麓駅</b>の位置を決めます。</p>';
  else if(LS.step==='t')h+='<p class="emn">山麓駅を置きました。続けて<b>山頂駅</b>の位置をタップします。</p>';
  else if(LS.step==='p'&&draft){
@@ -2057,15 +2089,16 @@ function liftPanel(){
   h+='<div id="lf-stat">'+liftStatHTML()+'</div><div class="seg"><button class="btn p" data-lf="build" '+(okb?'':'disabled')+'>建設する'+(P?'('+yen(P.cost)+')':'')+'</button><button class="btn" data-lf="swap">山麓/山頂を入替</button><button class="btn" data-lf="discard">破棄</button></div>';
   if(P&&P.ok&&G.funds<P.cost)h+='<p class="emn" style="color:#e5484d">資金が不足しています(所持 '+yen(G.funds)+')。</p>';
   h+='</div>'}
- h+='<div><b style="font-size:12px">リフト一覧 ('+L.length+'/'+LIFT_MAX+')</b><div class="cslist">'+(L.map(lf=>{const e=LC.get(lf.id),P2=e&&e.P,bad=P2&&!P2.ok;
-  return'<div class="csitem"><button class="btn csname '+(LS.sel===lf.id?'on':'')+'" data-lf="select" data-id="'+E(lf.id)+'">'+E(lf.name)+(P2&&P2.ux!==undefined?'・'+Math.round(P2.Lh)+'m':'')+(bad?' ⚠要点検':'')+'</button><button class="btn" data-lf="delete" data-id="'+E(lf.id)+'">削除</button></div>'}).join('')||'<p class="emn">リフトがありません。</p>')+'</div></div>';
+ h+='<div><b style="font-size:12px">リフト一覧 ('+L.length+'/'+LIFT_MAX+')</b><p class="emn">維持費の合計 '+yen(lDaily(G))+' / 日</p><div class="cslist">'+(L.map(lf=>{const e=LC.get(lf.id),P2=e&&e.P,bad=P2&&!P2.ok;
+  return'<div class="csitem"><button class="btn csname '+(LS.sel===lf.id?'on':'')+'" data-lf="select" data-id="'+E(lf.id)+'">'+E(lf.name)+(P2&&P2.ux!==undefined?'・'+Math.round(P2.Lh)+'m':'')+(bad?' ⚠要点検':'')+'</button><button class="btn" data-lf="delete" data-id="'+E(lf.id)+'">撤去</button></div>'}).join('')||'<p class="emn">リフトがありません。</p>')+'</div></div>';
  const sl=lift().lifts.find(x=>x.id===LS.sel),se=sl&&LC.get(sl.id);
- if(sl&&se&&se.P)h+='<div class="csgrp"><b style="font-size:12px">'+E(sl.name)+'</b>'+lStats(se.P)+'<div class="seg"><button class="btn" data-lf="focus" data-id="'+E(sl.id)+'">表示</button><button class="btn" data-lf="rename" data-id="'+E(sl.id)+'">名前変更</button></div></div>';
+ if(sl&&se&&se.P)h+='<div class="csgrp"><b style="font-size:12px">'+E(sl.name)+'</b>'+lInfo(sl,se.P)+lStats(se.P).replace(/<br>建設費[^<]*/,'')+'<div class="seg"><button class="btn" data-lf="focus" data-id="'+E(sl.id)+'">表示</button><button class="btn" data-lf="rename" data-id="'+E(sl.id)+'">名前変更</button></div></div>';
  h+='<p class="emn">地形造成後もリフトは保持され、新しい地形に合わせて再計算されます。</p></div>';return h}
 function liftRefreshPanel(){const el=document.getElementById('lfpanel');if(!el)return;const sc=el.scrollTop,f=document.createElement('div');f.innerHTML=liftPanel();el.replaceWith(f.firstElementChild);const n=document.getElementById('lfpanel');if(n)n.scrollTop=sc}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-lf]');if(!b||!LS.on||b.disabled)return;const a=b.dataset.lf,id=b.dataset.id,v=b.dataset.v;
  if(a==='close')liftToggle();
+ else if(a==='type'){if(has(LIFT_TYPES,v)){LS.type=v;if(LS.step==='p')liftDraftRefresh();liftRefreshPanel()}}
  else if(a==='new'){LS.draft=null;LS.plan=null;LS.step='b';dropEntry('__draft');liftHideUpdate();liftGizmos();liftRefreshPanel()}
  else if(a==='undo')lStep('undo');else if(a==='redo')lStep('redo');
  else if(a==='nsel'){LS.nsel=v;liftGizmos();liftRefreshPanel()}
@@ -2075,12 +2108,12 @@ document.addEventListener('click',e=>{
 
 /* ---------- 計測用(?liftperf=1 でマップ画面に「LIFT BENCH」ボタンが出る。保存データには入れない) ----------
    結果は「実行した端末」のもの。iPad実機で実行した結果だけを実機性能として扱うこと(結果表に端末情報を載せる)。 */
-const LIFT_BENCH={warm:5,sec:30,dists:[3000,800,150,55],scen:[['リフトなし',0,0],['1本(約1km)',1,1000],['最大構成(10本×2000m)',10,2000]]};
+const LIFT_BENCH={warm:5,sec:30,dists:[3000,800,150,55],scen:[['リフトなし',0,0],['1本(約1km)',1,1000],['多数構成(10本×2000m)',10,2000]]};
 function liftBenchSetup(n,len){
  const t=MV.t;let seed=24680;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};LS.bench=[];
  for(let k=0;k<4000&&LS.bench.length<n;k++){const x0=(rnd()-.5)*t.size*.8,z0=(rnd()-.5)*t.size*.8,a=rnd()*6.283,L=len/OBJ_UNIT_M,x1=x0+Math.cos(a)*L,z1=z0+Math.sin(a)*L;
-  if(Math.abs(x1)>t.size/2-10||Math.abs(z1)>t.size/2-10)continue;let lf={id:'B'+LS.bench.length,name:'bench',type:'fixed4',bottom:{x:x0,z:z0},top:{x:x1,z:z1}};
-  if(lE(t,x1,z1)<lE(t,x0,z0))lf={id:lf.id,name:'bench',type:'fixed4',bottom:lf.top,top:lf.bottom};
+  if(Math.abs(x1)>t.size/2-10||Math.abs(z1)>t.size/2-10)continue;let lf={id:'B'+LS.bench.length,name:'bench',type:'quad',bottom:{x:x0,z:z0},top:{x:x1,z:z1}};
+  if(lE(t,x1,z1)<lE(t,x0,z0))lf={id:lf.id,name:'bench',type:'quad',bottom:lf.top,top:lf.bottom};
   const P=liftPlan(t,lf,LS.bench);if(P.ok&&P.rise>=250)LS.bench.push(lf)}
  mvLiftRefresh();return LS.bench.length}
 /* 1条件の計測: ウォームアップ(warm秒。記録しない)→計測(sec秒)。フレーム時間はrAFの間隔 */
@@ -2188,12 +2221,12 @@ document.addEventListener("click",ev=>{
    courseSessionReset();liftSessionReset();saveGame(true);enterGame();toast("開発を開始しました");break}
   case"cont":{const r=loadGame();if(r.err){$("#tn").textContent=r.err;toast(r.err);break}G=r.data;courseSessionReset();liftSessionReset();enterGame();toast(r.note||"ロードしました");break}
   case"set":rSet();break;
-  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.7.1 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
+  case"cred":modal('<h2>CREDITS</h2><p><b>SNOWSCAPE v0.7.2 Alpha</b><br>スキーリゾート開発・経営シミュレーション</p><dl><dt>Developer</dt><dd>こりあんだー</dd><dt>Development Support</dt><dd>Claude・ChatGPT</dd></dl><p class="note">山の名称は実在の山を参考にしたものですが、地形データや開発条件はすべてゲーム内の架空設定です。</p>');break;
   case"close":$("#modal").hidden=true;break;
   case"th":ST.theme=v;applyTheme();saveST();rSet();break;
   case"sfx":ST.sfx=v==="1";saveST();rSet();break;
   case"nav":view=v;upd();break;
-  case"next":{if(!$("#modal").hidden)break;advanceDay(G);saveGame(true);upd();rReport();break}
+  case"next":{if(!$("#modal").hidden)break;try{advanceDay(G)}catch(e){console.error(e);toast('日付を進められませんでした');break}lPurge();saveGame(true);upd();rReport();break}
   case"save":saveGame();break;
   case"rpt":rReport();break;
   case"title":saveGame(true);G=null;courseSessionReset();liftSessionReset();refreshTitle();show("title");break;
